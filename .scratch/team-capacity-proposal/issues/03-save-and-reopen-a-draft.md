@@ -6,14 +6,14 @@ The server owns the singleton proposal: `GET /api/proposal` (200, or 404 → scr
 
 **Blocked by:** 02 — Plan the reallocation on screen
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] API: valid `PUT` then `GET` returns the same decisions plus server-set fields (save/reopen)
-- [ ] API: baseline reference row is byte-identical before and after a save
-- [ ] API: client-sent author, status, totals or forecast copy are ignored
-- [ ] API: `GET /api/proposal` with no draft returns 404
-- [ ] Draft survives a server restart against the file database (manual check, recorded as evidence)
-- [ ] Screen: "Not saved yet" before first save; "Draft — not approved", last-saved time, author and owner after (usability seam test)
-- [ ] Screen: reopening loads the saved triage, allocations, owner and rationale
-- [ ] Screen: loading state shown until context and proposal have loaded
-- [ ] Owner is chosen from a dropdown; no free text
+- [x] API: valid `PUT` then `GET` returns the same decisions plus server-set fields (save/reopen)
+- [x] API: baseline reference row is byte-identical before and after a save
+- [x] API: client-sent author, status, totals or forecast copy are ignored
+- [x] API: `GET /api/proposal` with no draft returns 404
+- [x] Draft survives a server restart against the file database (manual check, recorded as evidence)
+- [x] Screen: "Not saved yet" before first save; "Draft — not approved", last-saved time, author and owner after (usability seam test)
+- [x] Screen: reopening loads the saved triage, allocations, owner and rationale
+- [x] Screen: loading state shown until context and proposal have loaded
+- [x] Owner is chosen from a dropdown; no free text

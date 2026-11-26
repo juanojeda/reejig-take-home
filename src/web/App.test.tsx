@@ -1,16 +1,30 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { AddressInfo } from 'node:net';
+import type { Server } from 'node:http';
+import type { DatabaseSync } from 'node:sqlite';
 import { App } from './App.tsx';
-import { getContext, openDb } from '../server/db.ts';
+import { createApp } from '../server/app.ts';
+import { openDb } from '../server/db.ts';
 
-beforeEach(() => {
-  const db = openDb(':memory:');
-  const ctx = getContext(db);
-  db.close();
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(ctx), { status: 200 })));
+// fetch is stubbed at the network edge and routed to the real API on an in-memory database.
+let db: DatabaseSync;
+let server: Server;
+const realFetch = globalThis.fetch;
+
+beforeEach(async () => {
+  db = openDb(':memory:');
+  server = createApp(db).listen(0);
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => realFetch(base + url, init));
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(async () => {
+  vi.unstubAllGlobals();
+  await new Promise((r) => server.close(r));
+  db.close();
+});
 
 test('shows the baseline week with its assumptions and the knowledge-base skill gap', async () => {
   render(<App />);
@@ -41,9 +55,9 @@ test('shows the baseline week with its assumptions and the knowledge-base skill 
   expect(screen.getByText(/2027-01-08/)).toBeTruthy();
   expect(screen.getByText(/2027-01-11/)).toBeTruthy();
   expect(screen.getByText(/not piloted, not measured/i)).toBeTruthy();
-  expect(screen.getByText(/fictional/i)).toBeTruthy();
+  expect(screen.getAllByText(/fictional/i).length).toBeGreaterThan(0);
 
-  expect(document.body.textContent).not.toMatch(/saving|\$|headcount|recommend|AI estimate/i);
+  expect(document.body.textContent).not.toMatch(/savings|\$\s?\d|headcount|recommend|AI estimate/i);
 });
 
 const rowOf = async (label: RegExp) => (await screen.findAllByRole('row')).find((r) => label.test(r.textContent ?? ''))!;
@@ -91,4 +105,51 @@ test('an emptied field shows a required error', async () => {
   render(<App />);
   await user.clear(await screen.findByRole('textbox', { name: 'Proposed triage hours' }));
   expect(screen.getByText('Required')).toBeTruthy();
+});
+
+test('shows a loading state, then starts from the forecast with nothing saved', async () => {
+  render(<App />);
+  expect(screen.getByLabelText('Loading')).toBeTruthy();
+  expect(screen.queryByRole('textbox')).toBeNull();
+
+  const triage = await screen.findByRole('textbox', { name: 'Proposed triage hours' });
+  expect((triage as HTMLInputElement).value).toBe('48');
+  expect(screen.getByText('Not saved yet')).toBeTruthy();
+});
+
+test('saving a draft records it, and reopening the app loads it back', async () => {
+  const user = userEvent.setup();
+  const { unmount } = render(<App />);
+
+  const exceptions = await screen.findByRole('textbox', { name: 'Added hours: Resolve complex exceptions' });
+  await user.clear(exceptions);
+  await user.type(exceptions, '16');
+  const knowledge = screen.getByRole('textbox', { name: 'Added hours: Maintain the knowledge base' });
+  await user.clear(knowledge);
+  await user.type(knowledge, '4');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Priya Nair — Team Lead');
+  await user.type(screen.getByRole('textbox', { name: 'Rationale' }), 'Pilot first.');
+  await user.click(screen.getByRole('button', { name: 'Save draft' }));
+
+  expect(await screen.findByText('Draft — not approved')).toBeTruthy();
+  expect(screen.getByText(/Last saved/)).toBeTruthy();
+  expect(screen.getByText(/Author: Sam Okafor/)).toBeTruthy();
+  expect(screen.getByText(/Owner: Priya Nair/)).toBeTruthy();
+  expect(screen.queryByText('Not saved yet')).toBeNull();
+  expect(screen.queryByText(/Unsaved changes/)).toBeNull();
+
+  await user.type(screen.getByRole('textbox', { name: 'Rationale' }), ' Then review.');
+  expect(screen.getByText(/Unsaved changes/)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Save draft' }));
+  await vi.waitFor(() => expect(screen.queryByText(/Unsaved changes/)).toBeNull());
+
+  unmount();
+  render(<App />);
+  const reopened = await screen.findByRole('textbox', { name: 'Added hours: Resolve complex exceptions' });
+  expect((reopened as HTMLInputElement).value).toBe('+16');
+  expect((screen.getByRole('textbox', { name: 'Added hours: Maintain the knowledge base' }) as HTMLInputElement).value).toBe('+4');
+  expect((screen.getByRole('textbox', { name: 'Proposed triage hours' }) as HTMLInputElement).value).toBe('48');
+  expect((screen.getByRole('combobox', { name: 'Accountable owner' }) as HTMLSelectElement).value).toBe('user-priya');
+  expect((screen.getByRole('textbox', { name: 'Rationale' }) as HTMLTextAreaElement).value).toBe('Pilot first. Then review.');
+  expect(screen.getByText('Draft — not approved')).toBeTruthy();
 });

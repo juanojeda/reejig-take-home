@@ -1,9 +1,10 @@
 import sample from '../../data/team-capacity-sample.json' with { type: 'json' };
-import { evaluateProposal, totalHours, type Decisions } from './rules.ts';
+import { evaluateProposal, totalHours, type UncheckedDecisions } from './rules.ts';
 
 const ref = {
   baseline: sample.baseline,
   forecast: { ...sample.opportunity, allowed_allocation_task_ids: sample.allowed_allocation_task_ids },
+  users: [{ id: 'user-sam' }, { id: 'user-priya' }],
 };
 
 const decide = (triage: unknown, exceptions: unknown, knowledge: unknown) => ({
@@ -12,6 +13,8 @@ const decide = (triage: unknown, exceptions: unknown, knowledge: unknown) => ({
     { task_id: 'exceptions', hours: exceptions },
     { task_id: 'knowledge', hours: knowledge },
   ],
+  owner_user_id: 'user-priya',
+  rationale: 'Pilot first.',
 });
 
 test('the baseline week totals 160 hours', () => {
@@ -24,6 +27,8 @@ test("the brief's 24-hour example reconciles to 160", () => {
     {
       triage_hours: ex.proposed_triage_hours_per_week,
       allocations: ex.additional_allocations.map((a) => ({ task_id: a.task_id, hours: a.hours_per_week })),
+      owner_user_id: 'user-sam',
+      rationale: ex.rationale,
     },
     ref,
   );
@@ -47,7 +52,7 @@ test('an invalid triage value releases nothing, rather than all 72 hours', () =>
 
 test('hours cannot be added to the forecast task, even if the forecast lists it as a destination', () => {
   const leaky = { ...ref, forecast: { ...ref.forecast, allowed_allocation_task_ids: ['triage', 'exceptions'] } };
-  const r = evaluateProposal({ triage_hours: 48, allocations: [{ task_id: 'triage', hours: 4 }] }, leaky);
+  const r = evaluateProposal({ ...decide(48, 0, 0), allocations: [{ task_id: 'triage', hours: 4 }] }, leaky);
   expect(r.valid).toBe(false);
   expect(r.errors.map((e) => e.field)).toContain('allocations.triage');
   expect(r.allocated).toBe(0);
@@ -55,7 +60,7 @@ test('hours cannot be added to the forecast task, even if the forecast lists it 
 });
 
 test('missing allocations count as zero', () => {
-  const r = evaluateProposal({ triage_hours: 48, allocations: [] }, ref);
+  const r = evaluateProposal({ ...decide(48, 0, 0), allocations: [] }, ref);
   expect(r).toMatchObject({ released: 24, allocated: 0, unallocated: 24, reconciliation: 160, valid: true });
 });
 
@@ -80,6 +85,10 @@ test('every whole-hour proposal: valid exactly when allocations fit, always reco
   expect(checked).toBe(73 ** 3);
 });
 
+test('a 500-character rationale is accepted once trimmed', () => {
+  expect(evaluateProposal({ ...decide(48, 0, 0), rationale: `  ${'x'.repeat(500)}  ` }, ref).valid).toBe(true);
+});
+
 test.each([
   ['triage NaN', decide(NaN, 0, 0), 'triage_hours'],
   ['triage Infinity', decide(Infinity, 0, 0), 'triage_hours'],
@@ -95,12 +104,18 @@ test.each([
   ['knowledge "12"', decide(48, 0, '12'), 'allocations.knowledge'],
   ['knowledge null', decide(48, 0, null), 'allocations.knowledge'],
   ['knowledge Infinity', decide(48, 0, Infinity), 'allocations.knowledge'],
-  ['unknown destination', { triage_hours: 48, allocations: [{ task_id: 'coaching', hours: 4 }] }, 'allocations.coaching'],
-  ['duplicate destination', { triage_hours: 48, allocations: [{ task_id: 'knowledge', hours: 1 }, { task_id: 'knowledge', hours: 1 }] }, 'allocations.knowledge'],
-  ['allocations not a list', { triage_hours: 48, allocations: 'lots' }, 'allocations'],
-  ['allocation not an object', { triage_hours: 48, allocations: [null] }, 'allocations'],
+  ['unknown destination', { ...decide(48, 0, 0), allocations: [{ task_id: 'coaching', hours: 4 }] }, 'allocations.coaching'],
+  ['duplicate destination', { ...decide(48, 0, 0), allocations: [{ task_id: 'knowledge', hours: 1 }, { task_id: 'knowledge', hours: 1 }] }, 'allocations.knowledge'],
+  ['allocations not a list', { ...decide(48, 0, 0), allocations: 'lots' }, 'allocations'],
+  ['allocation not an object', { ...decide(48, 0, 0), allocations: [null] }, 'allocations'],
+  ['unknown owner', { ...decide(48, 0, 0), owner_user_id: 'user-nobody' }, 'owner_user_id'],
+  ['missing owner', { ...decide(48, 0, 0), owner_user_id: undefined }, 'owner_user_id'],
+  ['empty rationale', { ...decide(48, 0, 0), rationale: '' }, 'rationale'],
+  ['whitespace rationale', { ...decide(48, 0, 0), rationale: '   ' }, 'rationale'],
+  ['overlong rationale', { ...decide(48, 0, 0), rationale: 'x'.repeat(501) }, 'rationale'],
+  ['rationale not a string', { ...decide(48, 0, 0), rationale: 42 }, 'rationale'],
 ])('rejects %s', (_name, decisions, field) => {
-  const r = evaluateProposal(decisions as Decisions, ref);
+  const r = evaluateProposal(decisions as UncheckedDecisions, ref);
   expect(r.valid).toBe(false);
   expect(r.errors.map((e) => e.field)).toContain(field);
 });

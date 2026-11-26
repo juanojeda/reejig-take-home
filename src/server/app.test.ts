@@ -75,3 +75,116 @@ test('reopening the database neither duplicates nor overwrites reference rows', 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+const draft = {
+  baseline_id: 'baseline-1',
+  forecast_id: 'opportunity_triage',
+  triage_hours: 48,
+  allocations: [
+    { task_id: 'exceptions', hours: 16 },
+    { task_id: 'knowledge', hours: 4 },
+  ],
+  owner_user_id: 'user-priya',
+  rationale: 'Use projected capacity on exceptions and knowledge sharing; validate in a pilot.',
+};
+
+const put = (body: unknown) =>
+  fetch(`${base}/api/proposal`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+test('GET /api/proposal is 404 before the first save', async () => {
+  expect((await fetch(`${base}/api/proposal`)).status).toBe(404);
+});
+
+test('a saved draft reopens with the same decisions and server-set fields', async () => {
+  const saved = await put(draft);
+  expect(saved.status).toBe(200);
+
+  const res = await fetch(`${base}/api/proposal`);
+  expect(res.status).toBe(200);
+  const proposal = await res.json();
+  expect(proposal).toEqual({
+    ...draft,
+    id: expect.any(String),
+    author_user_id: 'user-sam',
+    status: 'draft',
+    forecast_source: 'Internal planning estimate',
+    forecast_estimated_at: '2027-01-11',
+    updated_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+  });
+  expect(await saved.json()).toEqual(proposal);
+});
+
+test('saving twice replaces the one draft', async () => {
+  await put(draft);
+  await put({ ...draft, triage_hours: 60, allocations: [{ task_id: 'exceptions', hours: 12 }] });
+  const proposal = await (await fetch(`${base}/api/proposal`)).json();
+  expect(proposal.triage_hours).toBe(60);
+  expect(proposal.allocations).toEqual([{ task_id: 'exceptions', hours: 12 }]);
+  expect((db.prepare('SELECT COUNT(*) AS n FROM proposals').get() as { n: number }).n).toBe(1);
+});
+
+test('saving leaves the baseline byte-identical', async () => {
+  const baselineRow = () => db.prepare("SELECT data FROM reference WHERE kind = 'baseline'").get();
+  const before = baselineRow();
+  await put(draft);
+  expect(baselineRow()).toEqual(before);
+});
+
+test('the server ignores client-sent author, status, totals and forecast copy', async () => {
+  const proposal = await (
+    await put({
+      ...draft,
+      author_user_id: 'user-jordan',
+      status: 'approved',
+      released: 999,
+      unallocated: 999,
+      forecast_source: 'Measured telemetry',
+      forecast_estimated_at: '2020-01-01',
+    })
+  ).json();
+  expect(proposal).toMatchObject({
+    author_user_id: 'user-sam',
+    status: 'draft',
+    forecast_source: 'Internal planning estimate',
+    forecast_estimated_at: '2027-01-11',
+  });
+  expect(proposal).not.toHaveProperty('released');
+  expect(proposal).not.toHaveProperty('unallocated');
+});
+
+test('an invalid draft is rejected with field errors and nothing is stored', async () => {
+  const res = await put({ ...draft, triage_hours: 60, rationale: ' ' });
+  expect(res.status).toBe(422);
+  const { errors } = await res.json();
+  expect(errors.map((e: { field: string }) => e.field).sort()).toEqual(['allocations', 'rationale']);
+  expect((await fetch(`${base}/api/proposal`)).status).toBe(404);
+});
+
+test('a draft survives a restart against the file database', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'capacity-'));
+  try {
+    const first = openDb(join(dir, 'app.db'));
+    const s1 = createApp(first).listen(0);
+    await new Promise((r) => s1.once('listening', r));
+    const saved = await (
+      await fetch(`http://localhost:${(s1.address() as AddressInfo).port}/api/proposal`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(draft),
+      })
+    ).json();
+    await new Promise((r) => s1.close(r));
+    first.close();
+
+    const second = openDb(join(dir, 'app.db'));
+    const s2 = createApp(second).listen(0);
+    await new Promise((r) => s2.once('listening', r));
+    const res = await fetch(`http://localhost:${(s2.address() as AddressInfo).port}/api/proposal`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(saved);
+    await new Promise((r) => s2.close(r));
+    second.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

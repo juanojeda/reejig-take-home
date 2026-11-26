@@ -2,9 +2,11 @@
 // Pure functions, shared by the screen and the server. Inputs are `unknown`
 // where they can come straight from a request body.
 
-import type { Baseline, Forecast } from './context.ts';
+import type { Baseline, Forecast, User } from './context.ts';
 
-export type Decisions = { triage_hours: unknown; allocations: unknown };
+export type UncheckedDecisions = { triage_hours: unknown; allocations: unknown; owner_user_id: unknown; rationale: unknown };
+
+export const RATIONALE_MAX = 500;
 export type FieldError = { field: string; message: string };
 export type TaskLine = { id: string; baseline: number; change: number; proposed: number };
 
@@ -25,6 +27,7 @@ export type ProposalResult = {
 type Reference = {
   baseline: Pick<Baseline, 'tasks'>;
   forecast: Pick<Forecast, 'task_id' | 'allowed_allocation_task_ids'>;
+  users: Pick<User, 'id'>[];
 };
 
 export function totalHours(tasks: { hours_per_week: number }[]): number {
@@ -33,7 +36,7 @@ export function totalHours(tasks: { hours_per_week: number }[]): number {
 
 const isWholeHours = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 
-export function evaluateProposal(decisions: Decisions, { baseline, forecast }: Reference): ProposalResult {
+export function evaluateProposal(decisions: UncheckedDecisions, { baseline, forecast, users }: Reference): ProposalResult {
   const errors: FieldError[] = [];
   const baselineTriage = baseline.tasks.find((t) => t.id === forecast.task_id)!.hours_per_week;
 
@@ -79,6 +82,16 @@ export function evaluateProposal(decisions: Decisions, { baseline, forecast }: R
       field: 'allocations',
       message: `Allocated ${allocated} h but only ${released} h released — over by ${-unallocated} h`,
     });
+  }
+
+  if (!users.some((u) => u.id === decisions.owner_user_id)) {
+    errors.push({ field: 'owner_user_id', message: 'Choose an accountable owner' });
+  }
+  const rationale = typeof decisions.rationale === 'string' ? decisions.rationale.trim() : '';
+  if (!rationale) {
+    errors.push({ field: 'rationale', message: 'Write a short rationale' });
+  } else if (rationale.length > RATIONALE_MAX) {
+    errors.push({ field: 'rationale', message: `Keep the rationale to ${RATIONALE_MAX} characters (now ${rationale.length})` });
   }
 
   const tasks = baseline.tasks.map((t): TaskLine => {

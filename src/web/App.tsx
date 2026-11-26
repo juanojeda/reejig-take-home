@@ -1,7 +1,22 @@
-import { Alert, Container, Loader, MantineProvider, NumberInput, Paper, Stack, Table, Text, Title } from '@mantine/core';
+import {
+  Alert,
+  Button,
+  Container,
+  Group,
+  Loader,
+  MantineProvider,
+  NativeSelect,
+  NumberInput,
+  Paper,
+  Stack,
+  Table,
+  Text,
+  Textarea,
+  Title,
+} from '@mantine/core';
 import { useEffect, useState } from 'react';
-import type { Context, Skill } from '../shared/context.ts';
-import { evaluateProposal, totalHours } from '../shared/rules.ts';
+import type { Context, Proposal, ProposalDecisions, Skill } from '../shared/context.ts';
+import { evaluateProposal, RATIONALE_MAX, totalHours } from '../shared/rules.ts';
 
 export function App() {
   return (
@@ -14,43 +29,91 @@ export function App() {
 }
 
 function ProposalScreen() {
-  const [ctx, setCtx] = useState<Context | null>(null);
+  const [loaded, setLoaded] = useState<{ ctx: Context; saved: Proposal | null } | null>(null);
   const [failed, setFailed] = useState(false);
 
+  // Editing waits until both the reference data and any saved draft have arrived.
   useEffect(() => {
-    fetch('/api/context')
-      .then((r) => {
+    Promise.all([
+      fetch('/api/context').then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
-      .then(setCtx)
+        return r.json() as Promise<Context>;
+      }),
+      fetch('/api/proposal').then((r) => {
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json() as Promise<Proposal>;
+      }),
+    ])
+      .then(([ctx, saved]) => setLoaded({ ctx, saved }))
       .catch(() => setFailed(true));
   }, []);
 
-  if (failed) return <Alert color="red">Could not load the team's baseline. Refresh to try again.</Alert>;
-  if (!ctx) return <Loader aria-label="Loading" />;
-  return <Planner ctx={ctx} />;
+  if (failed) return <Alert color="red">Could not load the team's baseline or saved draft. Refresh to try again.</Alert>;
+  if (!loaded) return <Loader aria-label="Loading" />;
+  return <Planner ctx={loaded.ctx} initial={loaded.saved} />;
 }
 
 // Mantine NumberInput gives '' when cleared; anything that isn't a number is "empty".
 type HoursInput = number | string;
 const isEmpty = (v: HoursInput) => typeof v !== 'number';
 
-function Planner({ ctx }: { ctx: Context }) {
-  const { baseline, forecast, skills, currentUser } = ctx;
+function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
+  const { baseline, forecast, skills, users, currentUser } = ctx;
   const destinations = forecast.allowed_allocation_task_ids;
-  const [triage, setTriage] = useState<HoursInput>(forecast.proposed_hours_per_week);
+  const [saved, setSaved] = useState(initial);
+  const [triage, setTriage] = useState<HoursInput>(initial?.triage_hours ?? forecast.proposed_hours_per_week);
   const [added, setAdded] = useState<Record<string, HoursInput>>(() =>
-    Object.fromEntries(destinations.map((id) => [id, 0])),
+    Object.fromEntries(
+      destinations.map((id) => [id, initial?.allocations.find((a) => a.task_id === id)?.hours ?? 0]),
+    ),
   );
+  const [owner, setOwner] = useState(initial?.owner_user_id ?? '');
+  const [rationale, setRationale] = useState(initial?.rationale ?? '');
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
-  const result = evaluateProposal(
-    {
-      triage_hours: isEmpty(triage) ? null : triage,
-      allocations: destinations.map((id) => ({ task_id: id, hours: isEmpty(added[id]) ? null : added[id] })),
-    },
-    ctx,
-  );
+  const decisions = {
+    triage_hours: isEmpty(triage) ? null : triage,
+    allocations: destinations.map((id) => ({ task_id: id, hours: isEmpty(added[id]) ? null : added[id] })),
+    owner_user_id: owner,
+    rationale,
+  };
+  const result = evaluateProposal(decisions, ctx);
+  // Compare what's on screen with what was last saved, in the same shape.
+  const comparable = (d: { triage_hours: unknown; allocations: { task_id: string; hours: unknown }[]; owner_user_id: string; rationale: string }) =>
+    JSON.stringify([
+      d.triage_hours,
+      destinations.map((id) => d.allocations.find((a) => a.task_id === id)?.hours ?? 0),
+      d.owner_user_id,
+      d.rationale.trim(),
+    ]);
+  const unsaved = saved !== null && comparable(decisions) !== comparable(saved);
+  const userName = (id: string) => users.find((u) => u.id === id)?.name ?? id;
+
+  async function save() {
+    setSaving(true);
+    setSaveFailed(false);
+    // Save is only enabled when the rules pass, so the decisions are well-typed here.
+    const body: ProposalDecisions = {
+      ...(decisions as Omit<ProposalDecisions, 'baseline_id' | 'forecast_id'>),
+      baseline_id: baseline.id,
+      forecast_id: forecast.id,
+    };
+    try {
+      const res = await fetch('/api/proposal', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setSaved(await res.json());
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
   // Empty fields get "Required" before any rule message.
   const errorFor = (field: string, value: HoursInput) =>
     isEmpty(value) ? 'Required' : result.errors.find((e) => e.field === field)?.message;
@@ -182,6 +245,55 @@ function Planner({ ctx }: { ctx: Context }) {
               <b>Skill gap</b> ({taskName(s.task_id)}): {skillNote(s)}. {s.note}
             </Text>
           ))}
+        </Stack>
+      </Paper>
+
+      <Paper withBorder p="md">
+        <Title order={4} mb="xs">
+          Decision record
+        </Title>
+        <Stack gap="sm">
+          <NativeSelect
+            label="Accountable owner"
+            value={owner}
+            onChange={(e) => setOwner(e.currentTarget.value)}
+            data={[
+              { value: '', label: 'Choose an owner', disabled: true },
+              ...users.map((u) => ({ value: u.id, label: `${u.name} — ${u.title}` })),
+            ]}
+          />
+          <Textarea
+            label="Rationale"
+            description={`Why this split? ${rationale.trim().length}/${RATIONALE_MAX} characters`}
+            value={rationale}
+            onChange={(e) => setRationale(e.currentTarget.value)}
+            rows={3}
+          />
+          <Text size="sm">Author: {userName(saved?.author_user_id ?? currentUser.id)} (fictional user)</Text>
+          <Text size="sm">
+            Status: <b>{saved ? 'Draft — not approved' : 'Not saved yet'}</b>
+            {saved && (
+              <>
+                {' '}
+                · Owner: {userName(saved.owner_user_id)} · Last saved {new Date(saved.updated_at).toLocaleString()}
+                {unsaved && <b> · Unsaved changes</b>}
+              </>
+            )}
+          </Text>
+          <Group>
+            <Button onClick={save} disabled={!result.valid} loading={saving}>
+              Save draft
+            </Button>
+            {!result.valid && (
+              <Text size="sm" c="dimmed">
+                {result.errors[0].message}
+              </Text>
+            )}
+          </Group>
+          {saveFailed && <Alert color="red">Not saved — your changes are kept. Try again.</Alert>}
+          <Text size="xs" c="dimmed">
+            Saving keeps a draft for review. It does not approve the proposal or change anyone's work.
+          </Text>
         </Stack>
       </Paper>
     </Stack>

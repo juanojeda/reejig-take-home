@@ -21,6 +21,20 @@ export function openDb(path: string): DatabaseSync {
       data TEXT NOT NULL,
       PRIMARY KEY (kind, id)
     );
+    CREATE TABLE IF NOT EXISTS proposals (
+      id                    TEXT PRIMARY KEY,
+      baseline_id           TEXT NOT NULL,
+      forecast_id           TEXT NOT NULL UNIQUE,
+      triage_hours          INTEGER NOT NULL CHECK (triage_hours >= 0),
+      allocations           TEXT NOT NULL,
+      owner_user_id         TEXT NOT NULL,
+      author_user_id        TEXT NOT NULL,
+      rationale             TEXT NOT NULL CHECK (length(trim(rationale)) BETWEEN 1 AND 500), -- RATIONALE_MAX in rules.ts
+      status                TEXT NOT NULL CHECK (status = 'draft'),
+      forecast_source       TEXT NOT NULL,
+      forecast_estimated_at TEXT NOT NULL,
+      updated_at            TEXT NOT NULL
+    ) STRICT;
   `);
   seedReference(db);
   return db;
