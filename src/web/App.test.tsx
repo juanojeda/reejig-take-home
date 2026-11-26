@@ -259,3 +259,67 @@ test('a 422 with no field errors is treated as a failed save', async () => {
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
   expect(await screen.findByText(/Not saved — your changes are kept/)).toBeTruthy();
 });
+
+// Make every PUT fail in the given way until `recover()` is called; reads still reach the real API.
+function failSaves(how: 'server error' | 'network error') {
+  const toServer = globalThis.fetch;
+  let failing = true;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (failing && init?.method === 'PUT') {
+      if (how === 'network error') throw new TypeError('Failed to fetch');
+      return new Response('{"error":"boom"}', { status: 500 });
+    }
+    return toServer(url, init);
+  });
+  return { recover: () => (failing = false) };
+}
+
+test.each(['server error', 'network error'] as const)(
+  'a %s on save keeps the edits, says so, leaves the last-saved time alone, and lets the manager retry',
+  async (how) => {
+    const user = userEvent.setup();
+    render(<App />);
+    await fillValidDraft(user);
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    const savedAt = (el: HTMLElement) => el.textContent?.match(/Last saved ([^·]+)/)?.[1].trim();
+    const lastSaved = savedAt(await screen.findByText(/Last saved/));
+    expect(lastSaved).toBeTruthy();
+
+    await user.type(screen.getByRole('textbox', { name: 'Rationale' }), ' Then review.');
+    const { recover } = failSaves(how);
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+
+    expect(await screen.findByText('Not saved — your changes are kept. Try again.')).toBeTruthy();
+    expect((screen.getByRole('textbox', { name: 'Rationale' }) as HTMLTextAreaElement).value).toBe('Pilot first. Then review.');
+    expect((screen.getByRole('textbox', { name: 'Added hours: Resolve complex exceptions' }) as HTMLInputElement).value).toBe('+16');
+    expect(savedAt(screen.getByText(/Last saved/))).toBe(lastSaved);
+    expect(screen.getByText(/Unsaved changes/)).toBeTruthy();
+    const save = screen.getByRole('button', { name: 'Save draft' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(false);
+
+    recover();
+    await user.click(save);
+    await vi.waitFor(() => expect(screen.queryByText(/Unsaved changes/)).toBeNull());
+    expect(screen.queryByText('Not saved — your changes are kept. Try again.')).toBeNull();
+  },
+);
+
+test('leaving the page warns only while there are unsaved changes', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const leave = () => {
+    const e = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+
+  await screen.findByRole('textbox', { name: 'Rationale' });
+  expect(leave()).toBe(false);
+
+  await fillValidDraft(user);
+  expect(leave()).toBe(true);
+
+  await user.click(screen.getByRole('button', { name: 'Save draft' }));
+  await screen.findByText('Draft — not approved');
+  await vi.waitFor(() => expect(leave()).toBe(false));
+});

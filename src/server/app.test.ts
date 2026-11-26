@@ -223,3 +223,21 @@ test('a non-finite number in the raw JSON (1e309 parses to Infinity) is rejected
   expect((await res.json()).errors).toContainEqual({ field: 'allocations.exceptions', message: expect.any(String) });
   expect((await fetch(`${base}/api/proposal`)).status).toBe(404);
 });
+
+test('with simulated save failure, PUT returns 500 and the stored draft is unchanged', async () => {
+  const stored = await (await put(draft)).json();
+  const failing = createApp(db, { simulateSaveFailure: true }).listen(0);
+  await new Promise((r) => failing.once('listening', r));
+  const failingBase = `http://localhost:${(failing.address() as AddressInfo).port}`;
+  try {
+    const res = await fetch(`${failingBase}/api/proposal`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...draft, rationale: 'Changed my mind.' }),
+    });
+    expect(res.status).toBe(500);
+    expect(await (await fetch(`${failingBase}/api/proposal`)).json()).toEqual(stored);
+  } finally {
+    await new Promise((r) => failing.close(r));
+  }
+});

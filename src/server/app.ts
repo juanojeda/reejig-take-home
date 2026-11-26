@@ -5,7 +5,9 @@ import { evaluateProposal, type FieldError } from '../shared/rules.ts';
 import { getContext } from './db.ts';
 import { getProposal, saveProposal } from './proposals.ts';
 
-export function createApp(db: DatabaseSync) {
+// simulateSaveFailure makes every PUT fail with 500, to show failed-save handling.
+// It is set only by whoever starts the server (SIMULATE_SAVE_FAILURE=1); clients can't turn it on.
+export function createApp(db: DatabaseSync, { simulateSaveFailure = false } = {}) {
   const app = express();
   app.use(express.json());
 
@@ -20,6 +22,10 @@ export function createApp(db: DatabaseSync) {
   });
 
   app.put('/api/proposal', (req, res) => {
+    if (simulateSaveFailure) {
+      res.status(500).json({ error: 'Simulated save failure' });
+      return;
+    }
     const ctx = getContext(db);
     const body = req.body ?? {};
     // Only the decisions are read from the client; anything else in the body is ignored.

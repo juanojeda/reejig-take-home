@@ -4,11 +4,11 @@
 
 **Blocked by:** 03 — Save and reopen a draft
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] API: with `SIMULATE_SAVE_FAILURE=1`, `PUT` returns 500 and the stored proposal is unchanged (API seam test)
-- [ ] Screen: a 500 shows the "not saved, changes kept" message; edits remain; save is enabled (usability seam test)
-- [ ] Screen: a rejected `fetch` (network error) behaves the same (usability seam test)
-- [ ] Screen: retry after the failure clears succeeds once the server recovers
-- [ ] Unsaved changes trigger the native leave-page warning; no warning when everything is saved
-- [ ] README documents how to reproduce both failure modes
+- [x] API: with `SIMULATE_SAVE_FAILURE=1`, `PUT` returns 500 and the stored proposal is unchanged (API seam test)
+- [x] Screen: a 500 shows the "not saved, changes kept" message; edits remain; save is enabled (usability seam test)
+- [x] Screen: a rejected `fetch` (network error) behaves the same (usability seam test)
+- [x] Screen: retry after the failure clears succeeds once the server recovers
+- [x] Unsaved changes trigger the native leave-page warning; no warning when everything is saved
+- [x] README documents how to reproduce both failure modes

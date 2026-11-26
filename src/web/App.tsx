@@ -94,7 +94,22 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
       d.owner_user_id,
       d.rationale.trim(),
     ]);
-  const unsaved = saved !== null && comparable(decisions) !== comparable(saved);
+  // What's stored: the saved draft, or (before the first save) the starting values.
+  const [start] = useState(() => comparable(decisions));
+  const dirty = comparable(decisions) !== (saved ? comparable(saved) : start);
+  // The label only makes sense next to a saved draft; before the first save the status already reads "Not saved yet".
+  const showUnsavedLabel = saved !== null && dirty;
+
+  // Native leave-page warning while there are unsaved changes.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   const userName = (id: string) => users.find((u) => u.id === id)?.name ?? id;
 
   async function save() {
@@ -317,7 +332,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
               <>
                 {' '}
                 · Owner: {userName(saved.owner_user_id)} · Last saved {new Date(saved.updated_at).toLocaleString()}
-                {unsaved && <b> · Unsaved changes</b>}
+                {showUnsavedLabel && <b> · Unsaved changes</b>}
               </>
             )}
           </Text>
