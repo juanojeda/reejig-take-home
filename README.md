@@ -109,7 +109,7 @@ Screenshots and transcripts are in [`docs/evidence/`](docs/evidence/), captured 
 | Failed save, network error | [07-failed-save-network-error.png](docs/evidence/07-failed-save-network-error.png) |
 | Calculation and invalid-save checks | [test-run.txt](docs/evidence/test-run.txt) (81 passing) |
 
-**Walkthrough video.** The video (sent with the submission) shows the same flow live: the forecast and assumptions panels, a plan that reconciles, an over-allocation blocked and fixed by hand, save and reopen with the baseline unchanged, and both failed-save modes. Its two worked examples use different numbers from the brief's: 8 + 8 hours allocated with 8 left over, then triage cut by only 12 hours (to 60) with that plan, which releases 12 and is over by 4. The behaviour is the same. The brief's exact numbers (16 + 4 with 4 left over; triage at 60, over by 8) are in the screenshots above.
+**Walkthrough video.** [docs/walkthrough-recording.mp4](docs/walkthrough-recording.mp4) (about 6 minutes) shows the same flow live: the forecast and assumptions panels, a plan that reconciles, an over-allocation blocked and fixed by hand, save and reopen with the baseline unchanged, and both failed-save modes. Its two worked examples use different numbers from the brief's: 8 + 8 hours allocated with 8 left over, then triage cut by only 12 hours (to 60) with that plan, which releases 12 and is over by 4. The behaviour is the same. The brief's exact numbers (16 + 4 with 4 left over; triage at 60, over by 8) are in the screenshots above.
 
 ## Key tradeoffs
 
@@ -148,7 +148,7 @@ Each item says what would justify building it.
 ## Time and status
 
 - **Time spent:** 297 minutes (about 5 hours), including reading the brief, planning, building, a hands-on review of the built app with follow-up changes, the handoff and the walkthrough video. The per-phase log is in [docs/time-log.md](docs/time-log.md).
-- **Unfinished:** none of the brief's requirements are knowingly missing. The video walkthrough is sent separately (see Evidence).
+- **Unfinished:** none of the brief's requirements are knowingly missing. The video walkthrough is in [docs/walkthrough-recording.mp4](docs/walkthrough-recording.mp4).
 - **Not verified:**
   - Local start time on a clean machine. It is expected to be well under 10 minutes after Node 24 is installed, but nobody has timed it.
   - Browsers other than Chrome.

@@ -2,6 +2,20 @@
 
 Kept as the work happened. Minutes are active time: where the clock ran through a break, the row says so and counts only the working minutes.
 
+## Glossary
+
+The Notes column was written during the work, in shorthand:
+
+- **Grill:** a structured question-and-answer session to pin down product decisions before building. Q-numbers (Q1, Q13…) and U-numbers (U1–U8) are its numbered decisions.
+- **To-spec / to-tickets:** turning the grill's decisions into a written spec, then into tickets.
+- **Ticket / slice:** one thin piece of the app built end to end (screen, API and storage together) and demoable on its own. Tickets 01–06 were the original plan; 07–11 came from the review of the built app.
+- **Tracer bullet:** the first slice, wiring every layer together with minimal behaviour.
+- **Test seams:** the three agreed places tests attach: the rules module, the HTTP API, and the screen.
+- **2-axis review:** two independent agent reviews of each change, one against coding standards and one against the spec.
+- **Amendment:** a change to the spec agreed after the build started.
+- **Wall clock:** elapsed time, including breaks; rows say when they differ from active time.
+- **Juan:** the author.
+
 Budget: 300 minutes in total, per the brief. Times are local (EST) on 2026-11-26. A phase starts when work on it begins and ends when it is agreed or done.
 
 | Phase | Start | End | Minutes | Notes |
