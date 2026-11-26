@@ -28,6 +28,7 @@ test('GET /api/context returns the seeded reference data and the current user', 
   expect(res.status).toBe(200);
   const ctx: Context = await res.json();
 
+  expect(ctx.team).toEqual({ id: 'team_support', name: 'Customer Support', period: 'week' });
   expect(ctx.baseline.id).toBe('baseline-1');
   expect(ctx.baseline.source).toBe('Team manager planning input');
   expect(ctx.baseline.updated_at).toBe('2027-01-08');
@@ -48,6 +49,7 @@ test('GET /api/context returns the seeded reference data and the current user', 
     estimated_at: '2027-01-11',
     pilot_validated: false,
     allowed_allocation_task_ids: ['exceptions', 'knowledge'],
+    measured_outcomes: null,
   });
 
   expect(ctx.skills).toEqual([expect.objectContaining({ task_id: 'knowledge', coverage: null })]);

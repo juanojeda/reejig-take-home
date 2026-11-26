@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import sample from '../../data/team-capacity-sample.json' with { type: 'json' };
-import type { Baseline, Context, Forecast, Skill, User } from '../shared/context.ts';
+import type { Baseline, Context, Forecast, Skill, Team, User } from '../shared/context.ts';
 
 // The sample has no people, so we seed clearly fictional users.
 const USERS: User[] = [
@@ -42,10 +42,11 @@ export function openDb(path: string): DatabaseSync {
 
 // Reference rows are written once, on first start, and never again.
 function seedReference(db: DatabaseSync) {
-  const { baseline, opportunity, team, allowed_allocation_task_ids, skill_context } = sample;
+  const { baseline, opportunity, team, allowed_allocation_task_ids, skill_context, measured_outcomes, period } = sample;
   const rows: [string, string, object][] = [
+    ['team', team.id, { id: team.id, name: team.name, period }],
     ['baseline', baseline.id, { ...baseline, roles: team.roles.map(({ id, name }) => ({ id, name })) }],
-    ['forecast', opportunity.id, { ...opportunity, allowed_allocation_task_ids }],
+    ['forecast', opportunity.id, { ...opportunity, allowed_allocation_task_ids, measured_outcomes }],
     ['skill', skill_context.task_id, skill_context],
     ...USERS.map((u): [string, string, object] => ['user', u.id, u]),
   ];
@@ -64,6 +65,7 @@ export function getContext(db: DatabaseSync): Context {
   const users = readKind<User>(db, 'user');
   return {
     // ponytail: one team, one baseline, one forecast — pick the only row.
+    team: readKind<Team>(db, 'team')[0],
     baseline: readKind<Baseline>(db, 'baseline')[0],
     forecast: readKind<Forecast>(db, 'forecast')[0],
     skills: readKind<Skill>(db, 'skill'),

@@ -1,6 +1,8 @@
 // Shapes of reference data we read but don't own (baseline, forecast, skills, users),
 // and of the proposal we do own.
 
+export type Team = { id: string; name: string; period: string };
+
 export type Task = { id: string; name: string; role_id: string; hours_per_week: number };
 export type Role = { id: string; name: string };
 
@@ -21,13 +23,16 @@ export type Forecast = {
   estimated_at: string;
   pilot_validated: boolean;
   allowed_allocation_task_ids: string[];
+  /** null until outcomes are measured. Missing on forecast rows seeded before this field existed. */
+  measured_outcomes?: unknown;
 };
 
 export type Skill = { task_id: string; skill: string; coverage: string | null; note: string };
 
-export type User = { id: string; name: string; title: string; fictional: true };
+export type User = { id: string; name: string; title: string; fictional: boolean };
 
 export type Context = {
+  team: Team;
   baseline: Baseline;
   forecast: Forecast;
   skills: Skill[];

@@ -118,6 +118,8 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
   const userName = (id: string) => users.find((u) => u.id === id)?.name ?? id;
+  const author = users.find((u) => u.id === (saved?.author_user_id ?? currentUser.id)) ?? currentUser;
+  const per = `hours/${ctx.team.period}`;
 
   async function save() {
     setSaving(true);
@@ -172,12 +174,13 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
 
   return (
     <Stack>
-      <Title order={2}>Customer Support — weekly capacity proposal</Title>
+      <Title order={2}>{ctx.team.name} — capacity proposal</Title>
       <Text size="sm" c="dimmed">
-        Signed in as {currentUser.name}, {currentUser.title} (fictional user)
+        Signed in as {currentUser.name}, {currentUser.title}
+        {currentUser.fictional && ' (fictional user)'}
       </Text>
 
-      <ForecastPanel ctx={ctx} />
+      <ForecastPanel ctx={ctx} per={per} />
 
       <Table withTableBorder aria-label="Proposal">
         <Table.Thead>
@@ -279,7 +282,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
         </Table.Tfoot>
       </Table>
 
-      <TotalsCheck result={result} />
+      <TotalsCheck result={result} per={per} />
 
       <Paper withBorder p="md" component="section" aria-labelledby="assumptions-heading">
         <Title order={4} mb="xs" id="assumptions-heading">
@@ -296,7 +299,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
           </List.Item>
           <List.Item>
             <b>Forecast opportunity:</b> {taskName(forecast.task_id)} {baselineTriage} → {forecast.proposed_hours_per_week}{' '}
-            hours/week. {forecast.pilot_validated ? 'Validated by a pilot.' : 'Not validated by a pilot.'}
+            {per}. {forecast.pilot_validated ? 'Validated by a pilot.' : 'Not validated by a pilot.'}
           </List.Item>
         </List>
         <Title order={5} mb={4}>
@@ -347,7 +350,10 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
             error={decisionError('rationale')}
             rows={3}
           />
-          <Text size="sm">Author: {userName(saved?.author_user_id ?? currentUser.id)} (fictional user)</Text>
+          <Text size="sm">
+            Author: {author.name}
+            {author.fictional && ' (fictional user)'}
+          </Text>
           <Text size="sm">
             Status: <b>{saved ? 'Draft — not approved' : 'Not saved yet'}</b>
             {saved && (
@@ -387,12 +393,14 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
 }
 
 // Read-only: where the forecast comes from, how far to trust it, and what it changes below.
-function ForecastPanel({ ctx }: { ctx: Context }) {
+function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
   const { baseline, forecast, skills } = ctx;
   const task = (id: string) => baseline.tasks.find((t) => t.id === id)!;
   const from = task(forecast.task_id).hours_per_week;
   const to = forecast.proposed_hours_per_week;
   const skillFor = (taskId: string) => skills.find((s) => s.task_id === taskId);
+  // null (or missing on older seeded rows) means no measured outcomes.
+  const measured = forecast.measured_outcomes != null;
 
   return (
     <Paper withBorder p="md" component="section" aria-labelledby="forecast-heading">
@@ -400,7 +408,7 @@ function ForecastPanel({ ctx }: { ctx: Context }) {
         Forecast opportunity
       </Title>
       <Text size="sm" c="dimmed" mb="sm">
-        {forecast.source} for AI-assisted triage · {forecast.estimated_at}
+        {forecast.source} · {forecast.estimated_at}
       </Text>
       <Stack gap="sm">
         <div>
@@ -408,22 +416,24 @@ function ForecastPanel({ ctx }: { ctx: Context }) {
             Task
           </Text>
           <Text size="sm">
-            {task(forecast.task_id).name} {from} → {to} hours/week ({signed(to - from)})
+            {task(forecast.task_id).name} {from} → {to} {per} ({signed(to - from)})
           </Text>
         </div>
         <div>
           <Text size="sm" fw={700}>
             Verification
           </Text>
-          <Text size="sm">{forecast.pilot_validated ? 'Piloted. Not measured.' : 'Not piloted. Not measured.'}</Text>
-          <Text size="sm">Based on planning assumptions, not observed results.</Text>
+          <Text size="sm">
+            {forecast.pilot_validated ? 'Piloted.' : 'Not piloted.'} {measured ? 'Measured.' : 'Not measured.'}
+          </Text>
+          {!measured && <Text size="sm">Based on planning assumptions, not observed results.</Text>}
         </div>
         <div>
           <Text size="sm" fw={700}>
             Outcome
           </Text>
           <Text size="sm">
-            If triage drops to {to}, {from - to} hours/week are released.
+            If {task(forecast.task_id).name} drops to {to} {per}, {from - to} {per} are released.
           </Text>
           <Text size="sm">You can allocate them to:</Text>
           <List size="sm">
@@ -438,7 +448,7 @@ function ForecastPanel({ ctx }: { ctx: Context }) {
             })}
           </List>
           <Text size="sm">
-            Your proposal below starts triage at {to}. You can change it.
+            Your proposal below starts from this forecast. You can change it.
           </Text>
         </div>
       </Stack>
@@ -478,7 +488,7 @@ function HoursField(props: {
 }
 
 // Whether released hours cover the allocations, as line items. Only the status line is announced.
-function TotalsCheck({ result }: { result: ProposalResult }) {
+function TotalsCheck({ result, per }: { result: ProposalResult; per: string }) {
   const over = result.unallocated < 0;
   return (
     <Paper withBorder p="md" component="section" aria-label="Totals check" maw={360} ml="auto">
@@ -489,13 +499,13 @@ function TotalsCheck({ result }: { result: ProposalResult }) {
         <Table.Tbody>
           <Table.Tr>
             <Table.Th scope="row" fw={400}>
-              Released hours/week
+              Released {per}
             </Table.Th>
             <Table.Td ta="right">{result.released}</Table.Td>
           </Table.Tr>
           <Table.Tr>
             <Table.Th scope="row" fw={400}>
-              Allocated hours/week
+              Allocated {per}
             </Table.Th>
             <Table.Td ta="right">{result.allocated}</Table.Td>
           </Table.Tr>
