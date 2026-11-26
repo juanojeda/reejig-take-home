@@ -18,7 +18,7 @@ import {
 } from '@mantine/core';
 import { useEffect, useRef, useState, type Ref } from 'react';
 import type { Context, Proposal, ProposalDecisions, Skill } from '../shared/context.ts';
-import { evaluateProposal, RATIONALE_MAX, totalHours, type FieldError } from '../shared/rules.ts';
+import { evaluateProposal, RATIONALE_MAX, totalHours, type FieldError, type ProposalResult } from '../shared/rules.ts';
 
 export function App() {
   return (
@@ -151,15 +151,15 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
   }
   const messageFor = (field: string) =>
     result.errors.find((e) => e.field === field)?.message ?? serverErrors.find((e) => e.field === field)?.message;
-  const overallErrors = [...result.errors, ...serverErrors].filter((e) => e.field === 'allocations');
-  const overAllocated = overallErrors.length > 0;
+  const overAllocated = [...result.errors, ...serverErrors].some((e) => e.field === 'allocations');
   // Empty fields get "Required" before any rule message. When allocations exceed released
-  // hours, triage and every allocation field are highlighted (the message shows under the table).
+  // hours, triage and every allocation field are highlighted (the Totals check panel and the reason next to Save explain why).
   const hoursError = (field: string, value: HoursInput) =>
     isEmpty(value) ? 'Required' : (messageFor(field) ?? (overAllocated ? true : undefined));
   const decisionError = (field: string) =>
     touched.has(field) || serverErrors.some((e) => e.field === field) ? messageFor(field) : undefined;
-  const shownFields = ['triage_hours', 'allocations', 'owner_user_id', 'rationale', ...destinations.map((id) => `allocations.${id}`)];
+  // A server error on the allocations as a whole has no field of its own, so it goes in the alert.
+  const shownFields = ['triage_hours', 'owner_user_id', 'rationale', ...destinations.map((id) => `allocations.${id}`)];
   const otherServerErrors = serverErrors.filter((e) => !shownFields.includes(e.field));
   const blockedReasons = [...new Set(result.errors.map((e) => e.message))];
 
@@ -178,7 +178,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
 
       <ForecastPanel ctx={ctx} />
 
-      <Table withTableBorder>
+      <Table withTableBorder aria-label="Proposal">
         <Table.Thead>
           <Table.Tr>
             <Table.Th>Task</Table.Th>
@@ -269,30 +269,10 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
             <Table.Td ta="right">{signed(result.proposedTotal - baselineTotal)}</Table.Td>
             <Table.Td ta="right">{result.proposedTotal}</Table.Td>
           </Table.Tr>
-          <SummaryRow label="Released hours/week (projected)" value={result.released} />
-          <SummaryRow label="Allocated hours/week" value={result.allocated} />
-          <SummaryRow label="Unallocated hours/week" value={result.unallocated} />
-          <Table.Tr>
-            <Table.Td colSpan={5}>
-              <Text size="sm" c={result.reconciles ? 'teal.8' : 'red.8'}>
-                Check: {result.proposedTotal} proposed + {result.unallocated} unallocated = {result.reconciliation}{' '}
-                {result.reconciles
-                  ? '✓'
-                  : result.unallocated < 0
-                    ? '✗ more hours allocated than released'
-                    : `✗ expected ${baselineTotal}`}
-              </Text>
-            </Table.Td>
-          </Table.Tr>
         </Table.Tfoot>
       </Table>
-      <div aria-live="polite">
-        {overallErrors.map((e, i) => (
-          <Text key={i} size="sm" c="red.8">
-            {e.message}
-          </Text>
-        ))}
-      </div>
+
+      <TotalsCheck result={result} />
 
       <Paper withBorder p="md" component="section" aria-labelledby="assumptions-heading">
         <Title order={4} mb="xs" id="assumptions-heading">
@@ -476,12 +456,37 @@ function HoursField(props: {
   );
 }
 
-function SummaryRow({ label, value }: { label: string; value: number }) {
+// Whether released hours cover the allocations, as line items. Only the status line is announced.
+function TotalsCheck({ result }: { result: ProposalResult }) {
+  const over = result.unallocated < 0;
   return (
-    <Table.Tr>
-      <Table.Td colSpan={4}>{label}</Table.Td>
-      <Table.Td ta="right">{value}</Table.Td>
-    </Table.Tr>
+    <Paper withBorder p="md" component="section" aria-label="Totals check" maw={360} ml="auto">
+      <Text fw={700} c={result.reconciles ? 'teal.8' : 'red.8'} aria-live="polite" mb="xs">
+        {result.reconciles ? '✓ Totals reconcile' : "✗ Totals don't reconcile"}
+      </Text>
+      <Table>
+        <Table.Tbody>
+          <Table.Tr>
+            <Table.Th scope="row" fw={400}>
+              Released hours/week
+            </Table.Th>
+            <Table.Td ta="right">{result.released}</Table.Td>
+          </Table.Tr>
+          <Table.Tr>
+            <Table.Th scope="row" fw={400}>
+              Allocated hours/week
+            </Table.Th>
+            <Table.Td ta="right">{result.allocated}</Table.Td>
+          </Table.Tr>
+          <Table.Tr c={over ? 'red.8' : undefined} fw={over ? 700 : undefined}>
+            <Table.Th scope="row" fw="inherit">
+              {over ? 'Over-allocated by' : 'Unallocated'}
+            </Table.Th>
+            <Table.Td ta="right">{Math.abs(result.unallocated)}</Table.Td>
+          </Table.Tr>
+        </Table.Tbody>
+      </Table>
+    </Paper>
   );
 }
 

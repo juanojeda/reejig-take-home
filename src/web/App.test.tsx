@@ -63,6 +63,13 @@ test('shows the baseline week with its assumptions and the knowledge-base skill 
 
 const rowOf = async (label: RegExp) => (await screen.findAllByRole('row')).find((r) => label.test(r.textContent ?? ''))!;
 const cells = (row: HTMLElement) => within(row).getAllByRole('cell').map((c) => c.textContent);
+const totalsCheck = () => screen.getByRole('region', { name: 'Totals check' });
+// The value next to a line item in the Totals check panel.
+const totalsItem = (label: RegExp) => {
+  const row = within(totalsCheck()).getAllByRole('row').find((r) => label.test(r.textContent ?? ''));
+  if (!row) throw new Error(`No "${label}" line in the Totals check panel`);
+  return cells(row).at(-1);
+};
 
 test('planning the 24-hour example updates every total as the manager types', async () => {
   const user = userEvent.setup();
@@ -83,10 +90,14 @@ test('planning the 24-hour example updates every total as the manager types', as
   await user.type(knowledge, '4');
 
   const last = async (label: RegExp) => cells(await rowOf(label)).at(-1);
-  expect(await last(/^Released/)).toBe('24');
-  expect(await last(/^Allocated/)).toBe('20');
-  expect(await last(/^Unallocated/)).toBe('4');
-  expect((await rowOf(/^Check/)).textContent).toMatch(/156 proposed \+ 4 unallocated = 160 ✓/);
+  const status = within(totalsCheck()).getByText('✓ Totals reconcile');
+  expect(status.getAttribute('aria-live')).toBe('polite');
+  expect(totalsCheck().getAttribute('aria-live')).toBeNull();
+  expect(totalsItem(/^Released/)).toBe('24');
+  expect(totalsItem(/^Allocated/)).toBe('20');
+  expect(totalsItem(/^Unallocated/)).toBe('4');
+  const table = screen.getByRole('table', { name: 'Proposal' });
+  expect(within(table).queryByText(/Released|Allocated hours|Unallocated|Check:/)).toBeNull();
 
   // Every row shows baseline, change and proposed.
   expect(cells(await rowOf(/^Triage incoming requests/)).slice(2, 4)).toEqual(['72', '−24']);
@@ -101,7 +112,7 @@ test('planning the 24-hour example updates every total as the manager types', as
   await user.type(triage, '50');
   expect(screen.getByRole('button', { name: 'Reset to forecast (48)' })).toBeTruthy();
   expect(screen.queryByText('From forecast')).toBeNull();
-  expect(await last(/^Released/)).toBe('22');
+  expect(totalsItem(/^Released/)).toBe('22');
 });
 
 test('an emptied field shows a required error', async () => {
@@ -187,6 +198,11 @@ test('the 12-hour case keeps the values, shows the exact overage and blocks save
   expect(knowledge.getAttribute('aria-invalid')).toBe('true');
   expect(triage.getAttribute('aria-invalid')).toBe('true');
   expect((save as HTMLButtonElement).disabled).toBe(true);
+  expect(within(totalsCheck()).getByText("✗ Totals don't reconcile")).toBeTruthy();
+  expect(totalsItem(/^Released/)).toBe('12');
+  expect(totalsItem(/^Allocated/)).toBe('20');
+  expect(totalsItem(/^Over-allocated by/)).toBe('8');
+  expect(within(totalsCheck()).queryByText(/^Unallocated/)).toBeNull();
   const reason = screen.getByTestId('save-blocked-reason');
   expect(reason.textContent).toContain('Allocated 20 h but only 12 h released — over by 8 h');
 
@@ -345,7 +361,7 @@ test('the forecast opportunity panel explains the starting point before the prop
 
   expect(within(panel).queryByRole('textbox')).toBeNull();
   expect(within(panel).queryByRole('button')).toBeNull();
-  const table = screen.getByRole('table');
+  const table = screen.getByRole('table', { name: 'Proposal' });
   expect(panel.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
   // The Assumptions block keeps its forecast line.
@@ -358,12 +374,29 @@ test('reset to forecast restores the forecast value and the totals', async () =>
   const triage = await screen.findByRole('textbox', { name: 'Proposed triage hours' });
   await user.clear(triage);
   await user.type(triage, '60');
-  expect(cells(await rowOf(/^Released/)).at(-1)).toBe('12');
+  expect(totalsItem(/^Released/)).toBe('12');
 
   await user.click(screen.getByRole('button', { name: 'Reset to forecast (48)' }));
   expect((triage as HTMLInputElement).value).toBe('48');
   expect(document.activeElement).toBe(triage);
-  expect(cells(await rowOf(/^Released/)).at(-1)).toBe('24');
+  expect(totalsItem(/^Released/)).toBe('24');
   expect(screen.queryByRole('button', { name: /Reset to forecast/ })).toBeNull();
   expect(screen.getByText('From forecast')).toBeTruthy();
+});
+
+test('a server error on the allocations as a whole shows in the not-saved alert', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await fillValidDraft(user);
+  const toServer = globalThis.fetch;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+    init?.method === 'PUT'
+      ? new Response(JSON.stringify({ errors: [{ field: 'allocations', message: 'Allocations changed on the server' }] }), {
+          status: 422,
+        })
+      : toServer(url, init),
+  );
+  await user.click(screen.getByRole('button', { name: 'Save draft' }));
+  const alert = await screen.findByText(/Not saved — fix the highlighted fields/);
+  expect(alert.textContent).toContain('Allocations changed on the server');
 });
