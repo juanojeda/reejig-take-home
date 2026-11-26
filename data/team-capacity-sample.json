@@ -1,0 +1,97 @@
+{
+  "scenario": "Fictional hiring exercise; not customer data",
+  "period": "week",
+  "team": {
+    "id": "team_support",
+    "name": "Customer Support",
+    "roles": [
+      {
+        "id": "support",
+        "name": "Support Specialist",
+        "people_count": 3,
+        "hours_per_person_per_week": 40
+      },
+      {
+        "id": "lead",
+        "name": "Team Lead",
+        "people_count": 1,
+        "hours_per_person_per_week": 40
+      }
+    ]
+  },
+  "baseline": {
+    "id": "baseline-1",
+    "source": "Team manager planning input",
+    "updated_at": "2027-01-08",
+    "is_measured_telemetry": false,
+    "tasks": [
+      {
+        "id": "triage",
+        "name": "Triage incoming requests",
+        "role_id": "support",
+        "hours_per_week": 72
+      },
+      {
+        "id": "exceptions",
+        "name": "Resolve complex exceptions",
+        "role_id": "support",
+        "hours_per_week": 36
+      },
+      {
+        "id": "knowledge",
+        "name": "Maintain the knowledge base",
+        "role_id": "support",
+        "hours_per_week": 12
+      },
+      {
+        "id": "coaching",
+        "name": "Coach the team",
+        "role_id": "lead",
+        "hours_per_week": 24
+      },
+      {
+        "id": "quality",
+        "name": "Review quality and escalations",
+        "role_id": "lead",
+        "hours_per_week": 16
+      }
+    ]
+  },
+  "opportunity": {
+    "id": "opportunity_triage",
+    "task_id": "triage",
+    "proposed_hours_per_week": 48,
+    "source": "Internal planning estimate",
+    "estimated_at": "2027-01-11",
+    "pilot_validated": false
+  },
+  "allowed_allocation_task_ids": [
+    "exceptions",
+    "knowledge"
+  ],
+  "skill_context": {
+    "task_id": "knowledge",
+    "skill": "Knowledge-base writing",
+    "coverage": null,
+    "note": "Manager suspects stronger writing skills are needed; current coverage is unknown."
+  },
+  "cost_data": null,
+  "measured_outcomes": null,
+  "example_proposal": {
+    "baseline_id": "baseline-1",
+    "proposed_triage_hours_per_week": 48,
+    "additional_allocations": [
+      {
+        "task_id": "exceptions",
+        "hours_per_week": 16
+      },
+      {
+        "task_id": "knowledge",
+        "hours_per_week": 4
+      }
+    ],
+    "owner": "Support Manager",
+    "rationale": "Use projected capacity to improve exception resolution and knowledge sharing; validate in a pilot.",
+    "status": "draft"
+  }
+}

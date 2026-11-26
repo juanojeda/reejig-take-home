@@ -1,0 +1,59 @@
+import { DatabaseSync } from 'node:sqlite';
+import sample from '../../data/team-capacity-sample.json' with { type: 'json' };
+import type { Baseline, Context, Forecast, Skill, User } from '../shared/context.ts';
+
+// The sample has no people, so we seed clearly fictional users.
+const USERS: User[] = [
+  { id: 'user-sam', name: 'Sam Okafor', title: 'Support Manager', fictional: true },
+  { id: 'user-priya', name: 'Priya Nair', title: 'Team Lead', fictional: true },
+  { id: 'user-jordan', name: 'Jordan Lee', title: 'Head of Customer Operations', fictional: true },
+];
+
+// No authentication: the logged-in user is hard-coded.
+const CURRENT_USER_ID = 'user-sam';
+
+export function openDb(path: string): DatabaseSync {
+  const db = new DatabaseSync(path);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS reference (
+      kind TEXT NOT NULL,
+      id   TEXT NOT NULL,
+      data TEXT NOT NULL,
+      PRIMARY KEY (kind, id)
+    );
+  `);
+  seedReference(db);
+  return db;
+}
+
+// Reference rows are written once, on first start, and never again.
+function seedReference(db: DatabaseSync) {
+  const { baseline, opportunity, team, allowed_allocation_task_ids, skill_context } = sample;
+  const rows: [string, string, object][] = [
+    ['baseline', baseline.id, { ...baseline, roles: team.roles.map(({ id, name }) => ({ id, name })) }],
+    ['forecast', opportunity.id, { ...opportunity, allowed_allocation_task_ids }],
+    ['skill', skill_context.task_id, skill_context],
+    ...USERS.map((u): [string, string, object] => ['user', u.id, u]),
+  ];
+  const insert = db.prepare('INSERT OR IGNORE INTO reference (kind, id, data) VALUES (?, ?, ?)');
+  for (const [kind, id, data] of rows) insert.run(kind, id, JSON.stringify(data));
+}
+
+function readKind<T>(db: DatabaseSync, kind: string): T[] {
+  return db
+    .prepare('SELECT data FROM reference WHERE kind = ? ORDER BY rowid')
+    .all(kind)
+    .map((r) => JSON.parse(r.data as string) as T);
+}
+
+export function getContext(db: DatabaseSync): Context {
+  const users = readKind<User>(db, 'user');
+  return {
+    // ponytail: one team, one baseline, one forecast — pick the only row.
+    baseline: readKind<Baseline>(db, 'baseline')[0],
+    forecast: readKind<Forecast>(db, 'forecast')[0],
+    skills: readKind<Skill>(db, 'skill'),
+    users,
+    currentUser: users.find((u) => u.id === CURRENT_USER_ID)!,
+  };
+}
