@@ -146,8 +146,8 @@ test('saving a draft records it, and reopening the app loads it back', async () 
   const knowledge = screen.getByRole('textbox', { name: 'Added hours: Maintain the knowledge base' });
   await user.clear(knowledge);
   await user.type(knowledge, '4');
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Priya Nair, Team Lead');
-  await user.type(screen.getByRole('textbox', { name: 'Rationale' }), 'Pilot first.');
+  await user.selectOptions(screen.getByRole('combobox', { name: /^Accountable owner/ }), 'Priya Nair, Team Lead');
+  await user.type(screen.getByRole('textbox', { name: /^Rationale/ }), 'Pilot first.');
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
 
   expect(await screen.findByText('Draft, not approved')).toBeTruthy();
@@ -157,7 +157,7 @@ test('saving a draft records it, and reopening the app loads it back', async () 
   expect(screen.queryByText('Not saved yet')).toBeNull();
   expect(screen.queryByText(/Unsaved changes/)).toBeNull();
 
-  await user.type(screen.getByRole('textbox', { name: 'Rationale' }), ' Then review.');
+  await user.type(screen.getByRole('textbox', { name: /^Rationale/ }), ' Then review.');
   expect(screen.getByText(/Unsaved changes/)).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
   await vi.waitFor(() => expect(screen.queryByText(/Unsaved changes/)).toBeNull());
@@ -168,8 +168,8 @@ test('saving a draft records it, and reopening the app loads it back', async () 
   expect((reopened as HTMLInputElement).value).toBe('+16');
   expect((screen.getByRole('textbox', { name: 'Added hours: Maintain the knowledge base' }) as HTMLInputElement).value).toBe('+4');
   expect((screen.getByRole('textbox', { name: 'Reduced hours: Triage incoming requests' }) as HTMLInputElement).value).toBe('−24');
-  expect((screen.getByRole('combobox', { name: 'Accountable owner' }) as HTMLSelectElement).value).toBe('user-priya');
-  expect((screen.getByRole('textbox', { name: 'Rationale' }) as HTMLTextAreaElement).value).toBe('Pilot first. Then review.');
+  expect((screen.getByRole('combobox', { name: /^Accountable owner/ }) as HTMLSelectElement).value).toBe('user-priya');
+  expect((screen.getByRole('textbox', { name: /^Rationale/ }) as HTMLTextAreaElement).value).toBe('Pilot first. Then review.');
   expect(screen.getByText('Draft, not approved')).toBeTruthy();
 });
 
@@ -180,8 +180,8 @@ async function fillValidDraft(user: ReturnType<typeof userEvent.setup>) {
   const knowledge = screen.getByRole('textbox', { name: 'Added hours: Maintain the knowledge base' });
   await user.clear(knowledge);
   await user.type(knowledge, '4');
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Priya Nair, Team Lead');
-  await user.type(screen.getByRole('textbox', { name: 'Rationale' }), 'Pilot first.');
+  await user.selectOptions(screen.getByRole('combobox', { name: /^Accountable owner/ }), 'Priya Nair, Team Lead');
+  await user.type(screen.getByRole('textbox', { name: /^Rationale/ }), 'Pilot first.');
   return { exceptions, knowledge };
 }
 
@@ -201,20 +201,30 @@ test('the 12-hour case keeps the values, shows the exact overage and blocks save
   expect(exceptions.getAttribute('aria-invalid')).toBe('true');
   expect(knowledge.getAttribute('aria-invalid')).toBe('true');
   expect(triage.getAttribute('aria-invalid')).toBe('true');
-  expect((save as HTMLButtonElement).disabled).toBe(true);
+  expect((save as HTMLButtonElement).disabled).toBe(false);
   expect(within(totalsCheck()).getByText("✗ Totals don't reconcile")).toBeTruthy();
   expect(totalsItem(/^Released/)).toBe('12');
   expect(totalsItem(/^Allocated/)).toBe('20');
   expect(totalsItem(/^Over-allocated by/)).toBe('8');
   expect(within(totalsCheck()).queryByText(/^Unallocated/)).toBeNull();
-  expect(screen.getByTestId('save-blocked-reason').textContent).toBe("Can't save yet. Fix errors and try again.");
+  expect(screen.queryByText(/Can't save yet/)).toBeNull();
 
-  // The manager fixes it by hand: lower exceptions to 8.
+  // Pressing Save sends nothing and says what to do.
+  await user.click(save);
+  expect(screen.getByText('Not saved. Fix the highlighted fields and try again.')).toBeTruthy();
+  expect(screen.getByText('Not saved yet')).toBeTruthy();
+
+  // The manager fixes it by hand: lower exceptions to 8. The alert goes.
   await user.clear(exceptions);
   await user.type(exceptions, '8');
-  expect((save as HTMLButtonElement).disabled).toBe(false);
   expect(exceptions.getAttribute('aria-invalid')).not.toBe('true');
-  expect(screen.queryByTestId('save-blocked-reason')).toBeNull();
+  expect(screen.queryByText('Not saved. Fix the highlighted fields and try again.')).toBeNull();
+
+  // Breaking it again does not bring the alert back without another Save.
+  await user.clear(exceptions);
+  await user.type(exceptions, '9');
+  expect(exceptions.getAttribute('aria-invalid')).toBe('true');
+  expect(screen.queryByText('Not saved. Fix the highlighted fields and try again.')).toBeNull();
 });
 
 test('owner and rationale errors show on their fields once touched', async () => {
@@ -227,7 +237,7 @@ test('owner and rationale errors show on their fields once touched', async () =>
       .map((id) => document.getElementById(id)?.textContent ?? '')
       .join(' ');
 
-  const rationale = await screen.findByRole('textbox', { name: 'Rationale' });
+  const rationale = await screen.findByRole('textbox', { name: /^Rationale/ });
   expect(rationale.getAttribute('aria-invalid')).not.toBe('true');
   await user.type(rationale, ' ');
   await user.tab();
@@ -238,7 +248,7 @@ test('owner and rationale errors show on their fields once touched', async () =>
   await user.paste('x'.repeat(501));
   expect(described(rationale)).toContain('Keep the rationale to 500 characters. It has 501');
 
-  const owner = screen.getByRole('combobox', { name: 'Accountable owner' });
+  const owner = screen.getByRole('combobox', { name: /^Accountable owner/ });
   expect(owner.getAttribute('aria-invalid')).not.toBe('true');
   await user.click(owner);
   await user.tab();
@@ -262,12 +272,12 @@ test('field errors from a 422 show on the matching fields', async () => {
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
 
   expect(await screen.findByText('That person has left the team')).toBeTruthy();
-  expect(screen.getByRole('combobox', { name: 'Accountable owner' }).getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getByRole('combobox', { name: /^Accountable owner/ }).getAttribute('aria-invalid')).toBe('true');
   expect(screen.getByText(/Not saved. Fix the highlighted fields/)).toBeTruthy();
   expect(screen.getByText('Not saved yet')).toBeTruthy();
 
   // Changing the field clears the server's error for it.
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Jordan Lee, Head of Customer Operations');
+  await user.selectOptions(screen.getByRole('combobox', { name: /^Accountable owner/ }), 'Jordan Lee, Head of Customer Operations');
   expect(screen.queryByText('That person has left the team')).toBeNull();
 });
 
@@ -308,12 +318,12 @@ test.each(['server error', 'network error'] as const)(
     const lastSaved = savedAt(await screen.findByText(/Last saved/));
     expect(lastSaved).toBeTruthy();
 
-    await user.type(screen.getByRole('textbox', { name: 'Rationale' }), ' Then review.');
+    await user.type(screen.getByRole('textbox', { name: /^Rationale/ }), ' Then review.');
     const { recover } = failSaves(how);
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
 
     expect(await screen.findByText('Not saved. Your changes are still here. Try again.')).toBeTruthy();
-    expect((screen.getByRole('textbox', { name: 'Rationale' }) as HTMLTextAreaElement).value).toBe('Pilot first. Then review.');
+    expect((screen.getByRole('textbox', { name: /^Rationale/ }) as HTMLTextAreaElement).value).toBe('Pilot first. Then review.');
     expect((screen.getByRole('textbox', { name: 'Added hours: Resolve complex exceptions' }) as HTMLInputElement).value).toBe('+16');
     expect(savedAt(screen.getByText(/Last saved/))).toBe(lastSaved);
     expect(screen.getByText(/Unsaved changes/)).toBeTruthy();
@@ -336,7 +346,7 @@ test('leaving the page warns only while there are unsaved changes', async () => 
     return e.defaultPrevented;
   };
 
-  await screen.findByRole('textbox', { name: 'Rationale' });
+  await screen.findByRole('textbox', { name: /^Rationale/ });
   expect(leave()).toBe(false);
 
   await fillValidDraft(user);
@@ -428,7 +438,6 @@ test('the triage change takes the size of the reduction, 0 to 72', async () => {
   await user.type(triage, '73');
   expect(triage.getAttribute('aria-invalid')).toBe('true');
   expect(screen.getAllByText('Must be from 0 to 72').length).toBeGreaterThan(0);
-  expect(screen.getByTestId('save-blocked-reason').textContent).toBe("Can't save yet. Fix errors and try again.");
 });
 
 test('a saved triage change reopens as the same reduction', async () => {
@@ -437,8 +446,8 @@ test('a saved triage change reopens as the same reduction', async () => {
   const triage = await screen.findByRole('textbox', { name: 'Reduced hours: Triage incoming requests' });
   await user.clear(triage);
   await user.type(triage, '12');
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Priya Nair, Team Lead');
-  await user.type(screen.getByRole('textbox', { name: 'Rationale' }), 'Cautious plan.');
+  await user.selectOptions(screen.getByRole('combobox', { name: /^Accountable owner/ }), 'Priya Nair, Team Lead');
+  await user.type(screen.getByRole('textbox', { name: /^Rationale/ }), 'Cautious plan.');
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
   await screen.findByText('Draft, not approved');
 
@@ -517,17 +526,41 @@ test('the rationale counter shows characters used out of the limit', async () =>
   const user = userEvent.setup();
   render(<App />);
   expect(await screen.findByText(/0\/500 characters/)).toBeTruthy();
-  await user.type(screen.getByRole('textbox', { name: 'Rationale' }), 'Pilot');
+  await user.type(screen.getByRole('textbox', { name: /^Rationale/ }), 'Pilot');
   expect(screen.getByText(/5\/500 characters/)).toBeTruthy();
 });
 
-test('owner and rationale carry required markers', async () => {
+test('owner and rationale are labelled (required), with no asterisk', async () => {
   render(<App />);
-  const owner = await screen.findByRole('combobox', { name: /Accountable owner/ });
-  const rationale = screen.getByRole('textbox', { name: /Rationale/ });
+  const owner = await screen.findByRole('combobox', { name: /^Accountable owner/ });
+  const rationale = screen.getByRole('textbox', { name: /^Rationale/ });
   expect(owner.hasAttribute('required')).toBe(true);
   expect(rationale.hasAttribute('required')).toBe(true);
-  // Before anything is touched: Save explains itself briefly and no field is marked invalid.
-  expect(screen.getByTestId('save-blocked-reason').textContent).toBe("Can't save yet. Fix errors and try again.");
+  expect(screen.getAllByText('(required)')).toHaveLength(2);
+  expect(screen.queryByText('*')).toBeNull();
+  // Nothing is marked invalid before the manager does anything.
   expect(owner.getAttribute('aria-invalid')).not.toBe('true');
+});
+
+test('Save on an untouched form sends nothing, shows every error and focuses the first one', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const save = await screen.findByRole('button', { name: 'Save draft' });
+  expect((save as HTMLButtonElement).disabled).toBe(false);
+
+  const sent = vi.fn();
+  const toServer = globalThis.fetch;
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') sent();
+    return toServer(url, init);
+  });
+  await user.click(save);
+
+  expect(sent).not.toHaveBeenCalled();
+  expect(screen.getByText('Not saved. Fix the highlighted fields and try again.')).toBeTruthy();
+  const owner = screen.getByRole('combobox', { name: /^Accountable owner/ });
+  const rationale = screen.getByRole('textbox', { name: /^Rationale/ });
+  expect(owner.getAttribute('aria-invalid')).toBe('true');
+  expect(rationale.getAttribute('aria-invalid')).toBe('true');
+  expect(document.activeElement).toBe(owner);
 });

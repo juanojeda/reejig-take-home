@@ -78,6 +78,13 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
   const [serverErrors, setServerErrors] = useState<FieldError[]>([]);
   // Owner and rationale errors wait until the field has been visited.
   const [touched, setTouched] = useState<Set<string>>(new Set());
+  // Save stays enabled. Pressing it on an invalid proposal shows every error and focuses the first.
+  const [blockedAttempt, setBlockedAttempt] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusRequest) root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [focusRequest]);
   const touch = (field: string) => setTouched((prev) => new Set(prev).add(field));
   const triageInput = useRef<HTMLInputElement>(null);
   const setTriageHours = (v: HoursInput) => {
@@ -117,15 +124,27 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+  // The blocked-save alert clears once the proposal is valid and stays away until the next Save.
+  useEffect(() => {
+    if (result.valid) setBlockedAttempt(false);
+  }, [result.valid]);
   const userName = (id: string) => users.find((u) => u.id === id)?.name ?? id;
   const author = users.find((u) => u.id === (saved?.author_user_id ?? currentUser.id)) ?? currentUser;
   const per = `hours/${ctx.team.period}`;
 
   async function save() {
+    if (!result.valid) {
+      setTouched((prev) => new Set(prev).add('owner_user_id').add('rationale'));
+      setSaveFailed(false);
+      setBlockedAttempt(true);
+      setFocusRequest((n) => n + 1);
+      return;
+    }
+    setBlockedAttempt(false);
     setSaving(true);
     setSaveFailed(false);
     setServerErrors([]);
-    // Save is only enabled when the rules pass, so the decisions are well-typed here.
+    // The guard above returns unless the rules pass, so the decisions are well-typed here.
     const body: ProposalDecisions = {
       ...(decisions as Omit<ProposalDecisions, 'baseline_id' | 'forecast_id'>),
       baseline_id: baseline.id,
@@ -172,7 +191,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
   const baselineTotal = totalHours(baseline.tasks);
 
   return (
-    <Stack>
+    <Stack ref={root}>
       <Title order={2}>{ctx.team.name} capacity proposal</Title>
       <Text size="sm" c="dimmed">
         Signed in as {currentUser.name}, {currentUser.title}
@@ -323,8 +342,13 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
         </Title>
         <Stack gap="sm">
           <NativeSelect
-            label="Accountable owner"
+            label={
+              <>
+                Accountable owner <RequiredLabel />
+              </>
+            }
             required
+            withAsterisk={false}
             value={owner}
             onChange={(e) => {
               setOwner(e.currentTarget.value);
@@ -339,8 +363,13 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
             ]}
           />
           <Textarea
-            label="Rationale"
+            label={
+              <>
+                Rationale <RequiredLabel />
+              </>
+            }
             required
+            withAsterisk={false}
             description={`Why this split? ${rationale.trim().length}/${RATIONALE_MAX} characters`}
             value={rationale}
             onChange={(e) => {
@@ -365,17 +394,12 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
             )}
           </Text>
           <Group>
-            <Button onClick={save} disabled={!result.valid} loading={saving}>
+            <Button onClick={save} loading={saving}>
               Save draft
             </Button>
-            {!result.valid && (
-              <Text size="sm" c="dimmed" data-testid="save-blocked-reason">
-                Can't save yet. Fix errors and try again.
-              </Text>
-            )}
           </Group>
           {saveFailed && <Alert color="red">Not saved. Your changes are still here. Try again.</Alert>}
-          {serverErrors.length > 0 && (
+          {((blockedAttempt && !result.valid) || serverErrors.length > 0) && (
             <Alert color="red">
               Not saved. Fix the highlighted fields and try again.
               {otherServerErrors.map((e, i) => (
@@ -456,6 +480,14 @@ function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
         </div>
       </Stack>
     </Paper>
+  );
+}
+
+function RequiredLabel() {
+  return (
+    <Text span size="xs" c="dimmed" fw={400}>
+      (required)
+    </Text>
   );
 }
 
