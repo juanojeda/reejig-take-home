@@ -1,5 +1,6 @@
 import {
   Alert,
+  Box,
   Button,
   Container,
   Group,
@@ -230,20 +231,27 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
                         inputRef={triageInput}
                         error={hoursError('triage_hours', triage)}
                       />
-                      {/* Only shown when triage differs, so it also marks the value as the manager's own call. */}
-                      {triage !== forecast.proposed_hours_per_week && (
-                        <Button
-                          variant="subtle"
-                          size="compact-xs"
-                          onClick={() => {
-                            setTriageHours(forecast.proposed_hours_per_week);
-                            // The button disappears once triage matches; keep keyboard focus on the field.
-                            triageInput.current?.focus();
-                          }}
-                        >
-                          Reset to forecast ({forecast.proposed_hours_per_week})
-                        </Button>
-                      )}
+                      {/* One fixed-height slot, so the table doesn't jump. The reset button only shows when
+                          triage differs, so it also marks the value as the manager's own call. */}
+                      <Box h={22} display="flex" style={{ alignItems: 'center', justifyContent: 'flex-end' }}>
+                        {triage === forecast.proposed_hours_per_week ? (
+                          <Text size="xs" c="dimmed" lh={1}>
+                            From forecast
+                          </Text>
+                        ) : (
+                          <Button
+                            variant="subtle"
+                            size="compact-xs"
+                            onClick={() => {
+                              setTriageHours(forecast.proposed_hours_per_week);
+                              // The button disappears once triage matches; keep keyboard focus on the field.
+                              triageInput.current?.focus();
+                            }}
+                          >
+                            Reset to forecast ({forecast.proposed_hours_per_week})
+                          </Button>
+                        )}
+                      </Box>
                     </>
                   ) : (
                     line.proposed

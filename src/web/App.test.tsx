@@ -71,6 +71,7 @@ test('planning the 24-hour example updates every total as the manager types', as
   const triage = await screen.findByRole('textbox', { name: 'Proposed triage hours' });
   expect((triage as HTMLInputElement).value).toBe('48');
   expect(screen.queryByRole('button', { name: /Reset to forecast/ })).toBeNull();
+  expect(screen.getByText('From forecast')).toBeTruthy();
   expect(screen.queryByText(/Forecast value|Differs from forecast/)).toBeNull();
 
   const exceptions = screen.getByRole('textbox', { name: 'Added hours: Resolve complex exceptions' });
@@ -99,6 +100,7 @@ test('planning the 24-hour example updates every total as the manager types', as
   await user.clear(triage);
   await user.type(triage, '50');
   expect(screen.getByRole('button', { name: 'Reset to forecast (48)' })).toBeTruthy();
+  expect(screen.queryByText('From forecast')).toBeNull();
   expect(await last(/^Released/)).toBe('22');
 });
 
@@ -363,4 +365,5 @@ test('reset to forecast restores the forecast value and the totals', async () =>
   expect(document.activeElement).toBe(triage);
   expect(cells(await rowOf(/^Released/)).at(-1)).toBe('24');
   expect(screen.queryByRole('button', { name: /Reset to forecast/ })).toBeNull();
+  expect(screen.getByText('From forecast')).toBeTruthy();
 });
