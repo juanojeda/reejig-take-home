@@ -16,7 +16,7 @@ import {
 } from '@mantine/core';
 import { useEffect, useState } from 'react';
 import type { Context, Proposal, ProposalDecisions, Skill } from '../shared/context.ts';
-import { evaluateProposal, RATIONALE_MAX, totalHours } from '../shared/rules.ts';
+import { evaluateProposal, RATIONALE_MAX, totalHours, type FieldError } from '../shared/rules.ts';
 
 export function App() {
   return (
@@ -72,6 +72,12 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
   const [rationale, setRationale] = useState(initial?.rationale ?? '');
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  // Field errors from a 422. Each one clears when the manager edits that field.
+  const [serverErrors, setServerErrors] = useState<FieldError[]>([]);
+  // Owner and rationale errors wait until the field has been visited.
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const touch = (field: string) => setTouched((prev) => new Set(prev).add(field));
+  const clearServerErrors = (...fields: string[]) => setServerErrors((prev) => prev.filter((e) => !fields.includes(e.field)));
 
   const decisions = {
     triage_hours: isEmpty(triage) ? null : triage,
@@ -94,6 +100,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
   async function save() {
     setSaving(true);
     setSaveFailed(false);
+    setServerErrors([]);
     // Save is only enabled when the rules pass, so the decisions are well-typed here.
     const body: ProposalDecisions = {
       ...(decisions as Omit<ProposalDecisions, 'baseline_id' | 'forecast_id'>),
@@ -106,6 +113,12 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+      if (res.status === 422) {
+        const { errors } = await res.json();
+        if (!Array.isArray(errors) || errors.length === 0) throw new Error('422 without field errors');
+        setServerErrors(errors);
+        return;
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       setSaved(await res.json());
     } catch {
@@ -114,10 +127,19 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
       setSaving(false);
     }
   }
-  // Empty fields get "Required" before any rule message.
-  const errorFor = (field: string, value: HoursInput) =>
-    isEmpty(value) ? 'Required' : result.errors.find((e) => e.field === field)?.message;
-  const overallErrors = result.errors.filter((e) => e.field === 'allocations');
+  const messageFor = (field: string) =>
+    result.errors.find((e) => e.field === field)?.message ?? serverErrors.find((e) => e.field === field)?.message;
+  const overallErrors = [...result.errors, ...serverErrors].filter((e) => e.field === 'allocations');
+  const overAllocated = overallErrors.length > 0;
+  // Empty fields get "Required" before any rule message. When allocations exceed released
+  // hours, triage and every allocation field are highlighted (the message shows under the table).
+  const hoursError = (field: string, value: HoursInput) =>
+    isEmpty(value) ? 'Required' : (messageFor(field) ?? (overAllocated ? true : undefined));
+  const decisionError = (field: string) =>
+    touched.has(field) || serverErrors.some((e) => e.field === field) ? messageFor(field) : undefined;
+  const shownFields = ['triage_hours', 'allocations', 'owner_user_id', 'rationale', ...destinations.map((id) => `allocations.${id}`)];
+  const otherServerErrors = serverErrors.filter((e) => !shownFields.includes(e.field));
+  const blockedReasons = [...new Set(result.errors.map((e) => e.message))];
 
   const roleName = (id: string) => baseline.roles.find((r) => r.id === id)?.name ?? id;
   const task = (id: string) => baseline.tasks.find((t) => t.id === id)!;
@@ -164,8 +186,11 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
                     <HoursField
                       label={`Added hours: ${taskName(line.id)}`}
                       value={added[line.id]}
-                      onChange={(v) => setAdded((prev) => ({ ...prev, [line.id]: v }))}
-                      error={errorFor(`allocations.${line.id}`, added[line.id])}
+                      onChange={(v) => {
+                        setAdded((prev) => ({ ...prev, [line.id]: v }));
+                        clearServerErrors(`allocations.${line.id}`, 'allocations');
+                      }}
+                      error={hoursError(`allocations.${line.id}`, added[line.id])}
                       prefix="+"
                     />
                   ) : (
@@ -178,8 +203,11 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
                       <HoursField
                         label="Proposed triage hours"
                         value={triage}
-                        onChange={setTriage}
-                        error={errorFor('triage_hours', triage)}
+                        onChange={(v) => {
+                          setTriage(v);
+                          clearServerErrors('triage_hours', 'allocations');
+                        }}
+                        error={hoursError('triage_hours', triage)}
                       />
                       <Text size="xs" c="dimmed">
                         {triage === forecast.proposed_hours_per_week
@@ -220,11 +248,13 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
           </Table.Tr>
         </Table.Tfoot>
       </Table>
-      {overallErrors.map((e) => (
-        <Text key={e.message} size="sm" c="red.8">
-          {e.message}
-        </Text>
-      ))}
+      <div aria-live="polite">
+        {overallErrors.map((e, i) => (
+          <Text key={i} size="sm" c="red.8">
+            {e.message}
+          </Text>
+        ))}
+      </div>
 
       <Paper withBorder p="md">
         <Title order={4} mb="xs">
@@ -256,7 +286,13 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
           <NativeSelect
             label="Accountable owner"
             value={owner}
-            onChange={(e) => setOwner(e.currentTarget.value)}
+            onChange={(e) => {
+              setOwner(e.currentTarget.value);
+              touch('owner_user_id');
+              clearServerErrors('owner_user_id');
+            }}
+            onBlur={() => touch('owner_user_id')}
+            error={decisionError('owner_user_id')}
             data={[
               { value: '', label: 'Choose an owner', disabled: true },
               ...users.map((u) => ({ value: u.id, label: `${u.name} — ${u.title}` })),
@@ -266,7 +302,12 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
             label="Rationale"
             description={`Why this split? ${rationale.trim().length}/${RATIONALE_MAX} characters`}
             value={rationale}
-            onChange={(e) => setRationale(e.currentTarget.value)}
+            onChange={(e) => {
+              setRationale(e.currentTarget.value);
+              clearServerErrors('rationale');
+            }}
+            onBlur={() => touch('rationale')}
+            error={decisionError('rationale')}
             rows={3}
           />
           <Text size="sm">Author: {userName(saved?.author_user_id ?? currentUser.id)} (fictional user)</Text>
@@ -285,12 +326,20 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
               Save draft
             </Button>
             {!result.valid && (
-              <Text size="sm" c="dimmed">
-                {result.errors[0].message}
+              <Text size="sm" c="dimmed" data-testid="save-blocked-reason">
+                Can't save yet: {blockedReasons.join(' · ')}
               </Text>
             )}
           </Group>
           {saveFailed && <Alert color="red">Not saved — your changes are kept. Try again.</Alert>}
+          {serverErrors.length > 0 && (
+            <Alert color="red">
+              Not saved — fix the highlighted fields. Your changes are kept.
+              {otherServerErrors.map((e, i) => (
+                <div key={i}>{e.message}</div>
+              ))}
+            </Alert>
+          )}
           <Text size="xs" c="dimmed">
             Saving keeps a draft for review. It does not approve the proposal or change anyone's work.
           </Text>
@@ -304,7 +353,7 @@ function HoursField(props: {
   label: string;
   value: HoursInput;
   onChange: (v: HoursInput) => void;
-  error?: string;
+  error?: string | boolean;
   prefix?: string;
 }) {
   return (

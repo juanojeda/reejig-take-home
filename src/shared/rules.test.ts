@@ -44,6 +44,17 @@ test("the brief's 24-hour example reconciles to 160", () => {
   ]);
 });
 
+test('the 12-hour case: triage 60 with 20 allocated is over by 8, and the input is unchanged', () => {
+  const d = decide(60, 16, 4);
+  const before = structuredClone(d);
+  const r = evaluateProposal(d, ref);
+  expect(r).toMatchObject({ released: 12, allocated: 20, unallocated: -8, valid: false, reconciles: false });
+  expect(r.errors).toEqual([
+    { field: 'allocations', message: 'Allocated 20 h but only 12 h released — over by 8 h' },
+  ]);
+  expect(d).toEqual(before);
+});
+
 test('an invalid triage value releases nothing, rather than all 72 hours', () => {
   const r = evaluateProposal(decide(null, 16, 4), ref);
   expect(r).toMatchObject({ released: 0, allocated: 20, unallocated: -20, valid: false });

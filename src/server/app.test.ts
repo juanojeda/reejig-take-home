@@ -188,3 +188,38 @@ test('a draft survives a restart against the file database', async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test.each([
+  ['over-allocation', { triage_hours: 60 }, 'allocations'],
+  ['negative triage', { triage_hours: -1 }, 'triage_hours'],
+  ['fractional triage', { triage_hours: 47.5 }, 'triage_hours'],
+  ['triage as a string', { triage_hours: '48' }, 'triage_hours'],
+  ['triage above 72', { triage_hours: 73 }, 'triage_hours'],
+  ['null allocation', { allocations: [{ task_id: 'exceptions', hours: null }] }, 'allocations.exceptions'],
+  ['negative allocation', { allocations: [{ task_id: 'exceptions', hours: -4 }] }, 'allocations.exceptions'],
+  ['unknown task', { allocations: [{ task_id: 'coaching', hours: 4 }] }, 'allocations.coaching'],
+  ['unknown owner', { owner_user_id: 'user-nobody' }, 'owner_user_id'],
+  ['empty rationale', { rationale: '' }, 'rationale'],
+  ['overlong rationale', { rationale: 'x'.repeat(501) }, 'rationale'],
+  ['wrong baseline', { baseline_id: 'baseline-0' }, 'baseline_id'],
+])('PUT rejects %s with 422 and leaves the stored draft unchanged', async (_name, change, field) => {
+  const stored = await (await put(draft)).json();
+  const res = await put({ ...draft, ...change });
+  expect(res.status).toBe(422);
+  const { errors } = await res.json();
+  expect(errors).toContainEqual({ field, message: expect.any(String) });
+  expect(await (await fetch(`${base}/api/proposal`)).json()).toEqual(stored);
+});
+
+test('a body that is not an object is rejected with 422', async () => {
+  const res = await put([1, 2, 3]);
+  expect(res.status).toBe(422);
+});
+
+test('a non-finite number in the raw JSON (1e309 parses to Infinity) is rejected with 422', async () => {
+  const raw = JSON.stringify({ ...draft, allocations: [] }).replace('"allocations":[]', '"allocations":[{"task_id":"exceptions","hours":1e309}]');
+  const res = await fetch(`${base}/api/proposal`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: raw });
+  expect(res.status).toBe(422);
+  expect((await res.json()).errors).toContainEqual({ field: 'allocations.exceptions', message: expect.any(String) });
+  expect((await fetch(`${base}/api/proposal`)).status).toBe(404);
+});

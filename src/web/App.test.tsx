@@ -153,3 +153,109 @@ test('saving a draft records it, and reopening the app loads it back', async () 
   expect((screen.getByRole('textbox', { name: 'Rationale' }) as HTMLTextAreaElement).value).toBe('Pilot first. Then review.');
   expect(screen.getByText('Draft — not approved')).toBeTruthy();
 });
+
+async function fillValidDraft(user: ReturnType<typeof userEvent.setup>) {
+  const exceptions = await screen.findByRole('textbox', { name: 'Added hours: Resolve complex exceptions' });
+  await user.clear(exceptions);
+  await user.type(exceptions, '16');
+  const knowledge = screen.getByRole('textbox', { name: 'Added hours: Maintain the knowledge base' });
+  await user.clear(knowledge);
+  await user.type(knowledge, '4');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Priya Nair — Team Lead');
+  await user.type(screen.getByRole('textbox', { name: 'Rationale' }), 'Pilot first.');
+  return { exceptions, knowledge };
+}
+
+test('the 12-hour case keeps the values, shows the exact overage and blocks save until the manager fixes it', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const { exceptions, knowledge } = await fillValidDraft(user);
+  const save = screen.getByRole('button', { name: 'Save draft' });
+  expect((save as HTMLButtonElement).disabled).toBe(false);
+
+  const triage = screen.getByRole('textbox', { name: 'Proposed triage hours' });
+  await user.clear(triage);
+  await user.type(triage, '60');
+
+  expect((exceptions as HTMLInputElement).value).toBe('+16');
+  expect((knowledge as HTMLInputElement).value).toBe('+4');
+  expect(exceptions.getAttribute('aria-invalid')).toBe('true');
+  expect(knowledge.getAttribute('aria-invalid')).toBe('true');
+  expect(triage.getAttribute('aria-invalid')).toBe('true');
+  expect((save as HTMLButtonElement).disabled).toBe(true);
+  const reason = screen.getByTestId('save-blocked-reason');
+  expect(reason.textContent).toContain('Allocated 20 h but only 12 h released — over by 8 h');
+
+  // The manager fixes it by hand: lower exceptions to 8.
+  await user.clear(exceptions);
+  await user.type(exceptions, '8');
+  expect((save as HTMLButtonElement).disabled).toBe(false);
+  expect(exceptions.getAttribute('aria-invalid')).not.toBe('true');
+  expect(screen.queryByTestId('save-blocked-reason')).toBeNull();
+});
+
+test('owner and rationale errors show on their fields once touched', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  // Text of the elements a field points to with aria-describedby (description and error).
+  const described = (el: HTMLElement) =>
+    (el.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ');
+
+  const rationale = await screen.findByRole('textbox', { name: 'Rationale' });
+  expect(rationale.getAttribute('aria-invalid')).not.toBe('true');
+  await user.type(rationale, ' ');
+  await user.tab();
+  expect(rationale.getAttribute('aria-invalid')).toBe('true');
+  expect(described(rationale)).toContain('Write a short rationale');
+
+  await user.click(rationale);
+  await user.paste('x'.repeat(501));
+  expect(described(rationale)).toContain('Keep the rationale to 500 characters (now 501)');
+
+  const owner = screen.getByRole('combobox', { name: 'Accountable owner' });
+  expect(owner.getAttribute('aria-invalid')).not.toBe('true');
+  await user.click(owner);
+  await user.tab();
+  expect(owner.getAttribute('aria-invalid')).toBe('true');
+  expect(described(owner)).toContain('Choose an accountable owner');
+});
+
+test('field errors from a 422 show on the matching fields', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await fillValidDraft(user);
+
+  const toServer = globalThis.fetch;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+    init?.method === 'PUT'
+      ? new Response(JSON.stringify({ errors: [{ field: 'owner_user_id', message: 'That person has left the team' }] }), {
+          status: 422,
+        })
+      : toServer(url, init),
+  );
+  await user.click(screen.getByRole('button', { name: 'Save draft' }));
+
+  expect(await screen.findByText('That person has left the team')).toBeTruthy();
+  expect(screen.getByRole('combobox', { name: 'Accountable owner' }).getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getByText(/Not saved — fix the highlighted fields/)).toBeTruthy();
+  expect(screen.getByText('Not saved yet')).toBeTruthy();
+
+  // Changing the field clears the server's error for it.
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Jordan Lee — Head of Customer Operations');
+  expect(screen.queryByText('That person has left the team')).toBeNull();
+});
+
+test('a 422 with no field errors is treated as a failed save', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await fillValidDraft(user);
+  const toServer = globalThis.fetch;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+    init?.method === 'PUT' ? new Response('{}', { status: 422 }) : toServer(url, init),
+  );
+  await user.click(screen.getByRole('button', { name: 'Save draft' }));
+  expect(await screen.findByText(/Not saved — your changes are kept/)).toBeTruthy();
+});
