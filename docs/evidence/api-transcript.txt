@@ -1,0 +1,20 @@
+$ curl -s localhost:3001/api/proposal   # before any save
+{"error":"No proposal saved yet"} [HTTP 404]
+
+$ curl -s localhost:3001/api/context | jq .baseline   # baseline before save
+{"id": "baseline-1", "source": "Team manager planning input", "updated_at": "2027-01-08", "is_measured_telemetry": false, "tasks": [{"id": "triage", "name": "Triage incoming requests", "role_id": "support", "hours_per_week": 72}, {"id": "exceptions", "name": "Resolve complex exceptions", "role_id": "support", "hours_per_week": 36}, {"id": "knowledge", "name": "Maintain the knowledge base", "role_id": "support", "hours_per_week": 12}, {"id": "coaching", "name": "Coach the team", "role_id": "lead", "hours_per_week": 24}, {"id": "quality", "name": "Review quality and escalations", "role_id": "lead", "hours_per_week": 16}], "roles": [{"id": "support", "name": "Support Specialist"}, {"id": "lead", "name": "Team Lead"}]}
+
+$ curl -s localhost:3001/api/context | jq .baseline   # baseline after save and after the blocked 12-hour attempt
+{"id": "baseline-1", "source": "Team manager planning input", "updated_at": "2027-01-08", "is_measured_telemetry": false, "tasks": [{"id": "triage", "name": "Triage incoming requests", "role_id": "support", "hours_per_week": 72}, {"id": "exceptions", "name": "Resolve complex exceptions", "role_id": "support", "hours_per_week": 36}, {"id": "knowledge", "name": "Maintain the knowledge base", "role_id": "support", "hours_per_week": 12}, {"id": "coaching", "name": "Coach the team", "role_id": "lead", "hours_per_week": 24}, {"id": "quality", "name": "Review quality and escalations", "role_id": "lead", "hours_per_week": 16}], "roles": [{"id": "support", "name": "Support Specialist"}, {"id": "lead", "name": "Team Lead"}]}
+
+$ curl -s localhost:3001/api/proposal   # still the 24-hour draft: the blocked save sent nothing
+{"id":"bce4d5e9-c5ac-4a3b-b47f-cf57d68dc031","baseline_id":"baseline-1","forecast_id":"opportunity_triage","triage_hours":48,"allocations":[{"task_id":"exceptions","hours":16},{"task_id":"knowledge","hours":4}],"owner_user_id":"user-priya","author_user_id":"user-sam","rationale":"Use projected capacity to improve exception resolution and knowledge sharing; validate in a pilot.","status":"draft","forecast_source":"Internal planning estimate","forecast_estimated_at":"2027-01-11","updated_at":"2026-11-26T19:28:59.767Z"}
+
+# App stopped (Ctrl-C on npm run dev) and started again on the same database file
+$ curl -s localhost:3001/api/proposal   # after restart: same id and last-saved time
+{"id":"bce4d5e9-c5ac-4a3b-b47f-cf57d68dc031","baseline_id":"baseline-1","forecast_id":"opportunity_triage","triage_hours":48,"allocations":[{"task_id":"exceptions","hours":16},{"task_id":"knowledge","hours":4}],"owner_user_id":"user-priya","author_user_id":"user-sam","rationale":"Use projected capacity to improve exception resolution and knowledge sharing; validate in a pilot.","status":"draft","forecast_source":"Internal planning estimate","forecast_estimated_at":"2027-01-11","updated_at":"2026-11-26T19:28:59.767Z"}
+
+# Started with SIMULATE_SAVE_FAILURE=1 npm run dev
+$ curl -s -X PUT localhost:3001/api/proposal ...   # every save fails
+{"error":"Simulated save failure"} [HTTP 500]
+

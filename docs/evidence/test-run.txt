@@ -1,0 +1,84 @@
+ ✓ src/shared/rules.test.ts > the baseline week totals 160 hours 1ms
+ ✓ src/shared/rules.test.ts > the brief's 24-hour example reconciles to 160 1ms
+ ✓ src/shared/rules.test.ts > the 12-hour case: triage 60 with 20 allocated is over by 8, and the input is unchanged 0ms
+ ✓ src/shared/rules.test.ts > whole-number triage outside 0–72 says the range, either side 0ms
+ ✓ src/shared/rules.test.ts > an invalid triage value releases nothing, rather than all 72 hours 0ms
+ ✓ src/shared/rules.test.ts > hours cannot be added to the forecast task, even if the forecast lists it as a destination 0ms
+ ✓ src/shared/rules.test.ts > missing allocations count as zero 0ms
+ ✓ src/shared/rules.test.ts > every whole-hour proposal: valid exactly when allocations fit, always reconciles, never mutates input 105ms
+ ✓ src/shared/rules.test.ts > a 500-character rationale is accepted once trimmed 0ms
+ ✓ src/shared/rules.test.ts > rejects triage NaN 0ms
+ ✓ src/shared/rules.test.ts > rejects triage Infinity 0ms
+ ✓ src/shared/rules.test.ts > rejects triage 1e309 0ms
+ ✓ src/shared/rules.test.ts > rejects triage -1 0ms
+ ✓ src/shared/rules.test.ts > rejects triage 1.5 0ms
+ ✓ src/shared/rules.test.ts > rejects triage "12" 0ms
+ ✓ src/shared/rules.test.ts > rejects triage null 0ms
+ ✓ src/shared/rules.test.ts > rejects triage above 72 0ms
+ ✓ src/shared/rules.test.ts > rejects exceptions NaN 0ms
+ ✓ src/shared/rules.test.ts > rejects exceptions -1 0ms
+ ✓ src/shared/rules.test.ts > rejects knowledge 1.5 0ms
+ ✓ src/shared/rules.test.ts > rejects knowledge "12" 0ms
+ ✓ src/shared/rules.test.ts > rejects knowledge null 0ms
+ ✓ src/shared/rules.test.ts > rejects knowledge Infinity 0ms
+ ✓ src/shared/rules.test.ts > rejects unknown destination 0ms
+ ✓ src/shared/rules.test.ts > rejects duplicate destination 0ms
+ ✓ src/shared/rules.test.ts > rejects allocations not a list 0ms
+ ✓ src/shared/rules.test.ts > rejects allocation not an object 0ms
+ ✓ src/shared/rules.test.ts > rejects unknown owner 0ms
+ ✓ src/shared/rules.test.ts > rejects missing owner 0ms
+ ✓ src/shared/rules.test.ts > rejects empty rationale 0ms
+ ✓ src/shared/rules.test.ts > rejects whitespace rationale 0ms
+ ✓ src/shared/rules.test.ts > rejects overlong rationale 0ms
+ ✓ src/shared/rules.test.ts > rejects rationale not a string 0ms
+ ✓ src/server/app.test.ts > GET /api/context returns the seeded reference data and the current user 24ms
+ ✓ src/server/app.test.ts > reopening the database neither duplicates nor overwrites reference rows 6ms
+ ✓ src/server/app.test.ts > GET /api/proposal is 404 before the first save 4ms
+ ✓ src/server/app.test.ts > a saved draft reopens with the same decisions and server-set fields 13ms
+ ✓ src/server/app.test.ts > saving twice replaces the one draft 6ms
+ ✓ src/server/app.test.ts > saving leaves the baseline byte-identical 3ms
+ ✓ src/server/app.test.ts > the server ignores client-sent author, status, totals and forecast copy 2ms
+ ✓ src/server/app.test.ts > an invalid draft is rejected with field errors and nothing is stored 3ms
+ ✓ src/server/app.test.ts > a draft survives a restart against the file database 7ms
+ ✓ src/server/app.test.ts > PUT rejects over-allocation with 422 and leaves the stored draft unchanged 3ms
+ ✓ src/server/app.test.ts > PUT rejects negative triage with 422 and leaves the stored draft unchanged 2ms
+ ✓ src/server/app.test.ts > PUT rejects fractional triage with 422 and leaves the stored draft unchanged 2ms
+ ✓ src/server/app.test.ts > PUT rejects triage as a string with 422 and leaves the stored draft unchanged 2ms
+ ✓ src/server/app.test.ts > PUT rejects triage above 72 with 422 and leaves the stored draft unchanged 2ms
+ ✓ src/server/app.test.ts > PUT rejects null allocation with 422 and leaves the stored draft unchanged 2ms
+ ✓ src/server/app.test.ts > PUT rejects negative allocation with 422 and leaves the stored draft unchanged 2ms
+ ✓ src/server/app.test.ts > PUT rejects unknown task with 422 and leaves the stored draft unchanged 3ms
+ ✓ src/server/app.test.ts > PUT rejects unknown owner with 422 and leaves the stored draft unchanged 3ms
+ ✓ src/server/app.test.ts > PUT rejects empty rationale with 422 and leaves the stored draft unchanged 3ms
+ ✓ src/server/app.test.ts > PUT rejects overlong rationale with 422 and leaves the stored draft unchanged 2ms
+ ✓ src/server/app.test.ts > PUT rejects wrong baseline with 422 and leaves the stored draft unchanged 3ms
+ ✓ src/server/app.test.ts > a body that is not an object is rejected with 422 1ms
+ ✓ src/server/app.test.ts > a non-finite number in the raw JSON (1e309 parses to Infinity) is rejected with 422 2ms
+ ✓ src/server/app.test.ts > with simulated save failure, PUT returns 500 and the stored draft is unchanged 3ms
+ ✓ src/web/App.test.tsx > shows the baseline week with its assumptions and the knowledge-base skill gap 99ms
+ ✓ src/web/App.test.tsx > planning the 24-hour example updates every total as the manager types 169ms
+ ✓ src/web/App.test.tsx > an emptied field shows a required error 36ms
+ ✓ src/web/App.test.tsx > shows a loading state, then starts from the forecast with nothing saved 20ms
+ ✓ src/web/App.test.tsx > saving a draft records it, and reopening the app loads it back 325ms
+ ✓ src/web/App.test.tsx > the 12-hour case keeps the values, shows the exact overage and blocks save until the manager fixes it 211ms
+ ✓ src/web/App.test.tsx > owner and rationale errors show on their fields once touched 63ms
+ ✓ src/web/App.test.tsx > field errors from a 422 show on the matching fields 155ms
+ ✓ src/web/App.test.tsx > a 422 with no field errors is treated as a failed save 142ms
+ ✓ src/web/App.test.tsx > a server error on save keeps the edits, says so, leaves the last-saved time alone, and lets the manager retry 283ms
+ ✓ src/web/App.test.tsx > a network error on save keeps the edits, says so, leaves the last-saved time alone, and lets the manager retry 227ms
+ ✓ src/web/App.test.tsx > leaving the page warns only while there are unsaved changes 142ms
+ ✓ src/web/App.test.tsx > the forecast opportunity panel explains the starting point before the proposal 15ms
+ ✓ src/web/App.test.tsx > reset to forecast restores the forecast value and the totals 47ms
+ ✓ src/web/App.test.tsx > a server error on the allocations as a whole shows in the not-saved alert 133ms
+ ✓ src/web/App.test.tsx > the triage change takes the size of the reduction, 0 to 72 57ms
+ ✓ src/web/App.test.tsx > a saved triage change reopens as the same reduction 156ms
+ ✓ src/web/App.test.tsx > arrow keys on the triage change move the signed value: up is −23, down is −25 160ms
+ ✓ src/web/App.test.tsx > verification follows the measured-outcomes data 19ms
+ ✓ src/web/App.test.tsx > the forecast panel marks values from the data, including task names 17ms
+ ✓ src/web/App.test.tsx > the Assumptions data lines mark values from the data 18ms
+ ✓ src/web/App.test.tsx > the rationale counter shows characters used out of the limit 46ms
+ ✓ src/web/App.test.tsx > owner and rationale are labelled (required), with no asterisk 14ms
+ ✓ src/web/App.test.tsx > Save on an untouched form sends nothing, shows every error and focuses the first one 25ms
+ Test Files  3 passed (3)
+      Tests  81 passed (81)
+   Duration  3.28s (tests 80%, import 10%, environment 9%, transform 1%)
