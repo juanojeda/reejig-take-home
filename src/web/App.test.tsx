@@ -364,11 +364,11 @@ test('the forecast opportunity panel explains the starting point before the prop
   expect(within(panel).queryByText(/^(Task|Outcome)$/)).toBeNull();
   expect(text).toContain('Not piloted. Not measured.');
   expect(text).not.toContain('Based on planning assumptions');
-  expect(text).toContain('If Triage incoming requests drops to 48 hours/week, 24 hours/week are released.');
+  expect(text).toContain('Spending 48 instead of 72 hours/week on Triage incoming requests would release 24 hours/week.');
   expect(within(panel).getByText('Resolve complex exceptions')).toBeTruthy();
   expect(within(panel).getByText(/Maintain the knowledge base/).closest('li')?.textContent).toMatch(/needs knowledge-base writing · coverage unknown/);
   expect(text).toContain('You can allocate released hours to:');
-  expect(text).toContain('In your proposal below, you can change the forecast: reduce Triage incoming requests by 0 to 72 hours/week.');
+  expect(text).toContain('In the proposal below, you can cut time on Triage incoming requests by any amount from 0 to 72 hours/week.');
   expect(text).not.toMatch(/AI forecast|savings|recommend/i);
 
   expect(within(panel).queryByRole('textbox')).toBeNull();

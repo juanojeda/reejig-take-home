@@ -414,8 +414,8 @@ function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
             Opportunity
           </Text>
           <Text size="sm">
-            If <Value>{task(forecast.task_id).name}</Value> drops to <Value>{to}</Value> {per}, <Value>{from - to}</Value>{' '}
-            {per} are released.
+            Spending <Value>{to}</Value> instead of <Value>{from}</Value> {per} on{' '}
+            <Value>{task(forecast.task_id).name}</Value> would release <Value>{from - to}</Value> {per}.
           </Text>
         </div>
         <div>
@@ -448,7 +448,7 @@ function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
             })}
           </List>
           <Text size="sm">
-            In your proposal below, you can change the forecast: reduce <Value>{task(forecast.task_id).name}</Value> by 0
+            In the proposal below, you can cut time on <Value>{task(forecast.task_id).name}</Value> by any amount from 0
             to <Value>{from}</Value> {per}.
           </Text>
         </div>
