@@ -50,11 +50,12 @@ test('shows the baseline week with its assumptions and the knowledge-base skill 
     expect(taskRow(task).textContent).not.toMatch(/Needs:/);
   }
 
-  expect(screen.getByText(/planning input, not verified or measured/i)).toBeTruthy();
-  expect(screen.getByText(/Internal planning estimate/)).toBeTruthy();
-  expect(screen.getByText(/2027-01-08/)).toBeTruthy();
-  expect(screen.getByText(/2027-01-11/)).toBeTruthy();
-  expect(screen.getByText(/not piloted, not measured/i)).toBeTruthy();
+  const assumptions = within(screen.getByRole('region', { name: 'Assumptions' }));
+  expect(assumptions.getByText(/planning input, not verified or measured/i)).toBeTruthy();
+  expect(assumptions.getByText(/Internal planning estimate/)).toBeTruthy();
+  expect(assumptions.getByText(/2027-01-08/)).toBeTruthy();
+  expect(assumptions.getByText(/2027-01-11/)).toBeTruthy();
+  expect(assumptions.getByText(/not piloted, not measured/i)).toBeTruthy();
   expect(screen.getAllByText(/fictional/i).length).toBeGreaterThan(0);
 
   expect(document.body.textContent).not.toMatch(/savings|\$\s?\d|headcount|recommend|AI estimate/i);
@@ -69,7 +70,8 @@ test('planning the 24-hour example updates every total as the manager types', as
 
   const triage = await screen.findByRole('textbox', { name: 'Proposed triage hours' });
   expect((triage as HTMLInputElement).value).toBe('48');
-  expect(screen.getByText('Forecast value')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Reset to forecast/ })).toBeNull();
+  expect(screen.queryByText(/Forecast value|Differs from forecast/)).toBeNull();
 
   const exceptions = screen.getByRole('textbox', { name: 'Added hours: Resolve complex exceptions' });
   const knowledge = screen.getByRole('textbox', { name: 'Added hours: Maintain the knowledge base' });
@@ -96,7 +98,7 @@ test('planning the 24-hour example updates every total as the manager types', as
 
   await user.clear(triage);
   await user.type(triage, '50');
-  expect(screen.getByText('Differs from forecast (48)')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Reset to forecast (48)' })).toBeTruthy();
   expect(await last(/^Released/)).toBe('22');
 });
 
@@ -322,4 +324,43 @@ test('leaving the page warns only while there are unsaved changes', async () => 
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
   await screen.findByText('Draft — not approved');
   await vi.waitFor(() => expect(leave()).toBe(false));
+});
+
+test('the forecast opportunity panel explains the starting point before the proposal', async () => {
+  render(<App />);
+  const panel = await screen.findByRole('region', { name: 'Forecast opportunity' });
+  const text = panel.textContent ?? '';
+
+  expect(text).toContain('Internal planning estimate for AI-assisted triage · 2027-01-11');
+  expect(text).toMatch(/Triage incoming requests\s*72 → 48 hours\/week \(−24\)/);
+  expect(text).toContain('Not piloted. Not measured.');
+  expect(text).toContain('Based on planning assumptions, not observed results.');
+  expect(text).toContain('If triage drops to 48, 24 hours/week are released.');
+  expect(within(panel).getByText('Resolve complex exceptions')).toBeTruthy();
+  expect(within(panel).getByText(/Maintain the knowledge base/).textContent).toMatch(/needs knowledge-base writing · coverage unknown/);
+  expect(text).toContain('Your proposal below starts triage at 48. You can change it.');
+  expect(text).not.toMatch(/AI forecast|savings|recommend/i);
+
+  expect(within(panel).queryByRole('textbox')).toBeNull();
+  expect(within(panel).queryByRole('button')).toBeNull();
+  const table = screen.getByRole('table');
+  expect(panel.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  // The Assumptions block keeps its forecast line.
+  expect(within(screen.getByRole('region', { name: 'Assumptions' })).getByText(/Triage forecast/)).toBeTruthy();
+});
+
+test('reset to forecast restores the forecast value and the totals', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const triage = await screen.findByRole('textbox', { name: 'Proposed triage hours' });
+  await user.clear(triage);
+  await user.type(triage, '60');
+  expect(cells(await rowOf(/^Released/)).at(-1)).toBe('12');
+
+  await user.click(screen.getByRole('button', { name: 'Reset to forecast (48)' }));
+  expect((triage as HTMLInputElement).value).toBe('48');
+  expect(document.activeElement).toBe(triage);
+  expect(cells(await rowOf(/^Released/)).at(-1)).toBe('24');
+  expect(screen.queryByRole('button', { name: /Reset to forecast/ })).toBeNull();
 });

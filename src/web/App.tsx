@@ -3,6 +3,7 @@ import {
   Button,
   Container,
   Group,
+  List,
   Loader,
   MantineProvider,
   NativeSelect,
@@ -14,7 +15,7 @@ import {
   Textarea,
   Title,
 } from '@mantine/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import type { Context, Proposal, ProposalDecisions, Skill } from '../shared/context.ts';
 import { evaluateProposal, RATIONALE_MAX, totalHours, type FieldError } from '../shared/rules.ts';
 
@@ -77,6 +78,11 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
   // Owner and rationale errors wait until the field has been visited.
   const [touched, setTouched] = useState<Set<string>>(new Set());
   const touch = (field: string) => setTouched((prev) => new Set(prev).add(field));
+  const triageInput = useRef<HTMLInputElement>(null);
+  const setTriageHours = (v: HoursInput) => {
+    setTriage(v);
+    clearServerErrors('triage_hours', 'allocations');
+  };
   const clearServerErrors = (...fields: string[]) => setServerErrors((prev) => prev.filter((e) => !fields.includes(e.field)));
 
   const decisions = {
@@ -169,6 +175,8 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
         Signed in as {currentUser.name}, {currentUser.title} (fictional user)
       </Text>
 
+      <ForecastPanel ctx={ctx} />
+
       <Table withTableBorder>
         <Table.Thead>
           <Table.Tr>
@@ -218,17 +226,24 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
                       <HoursField
                         label="Proposed triage hours"
                         value={triage}
-                        onChange={(v) => {
-                          setTriage(v);
-                          clearServerErrors('triage_hours', 'allocations');
-                        }}
+                        onChange={setTriageHours}
+                        inputRef={triageInput}
                         error={hoursError('triage_hours', triage)}
                       />
-                      <Text size="xs" c="dimmed">
-                        {triage === forecast.proposed_hours_per_week
-                          ? 'Forecast value'
-                          : `Differs from forecast (${forecast.proposed_hours_per_week})`}
-                      </Text>
+                      {/* Only shown when triage differs, so it also marks the value as the manager's own call. */}
+                      {triage !== forecast.proposed_hours_per_week && (
+                        <Button
+                          variant="subtle"
+                          size="compact-xs"
+                          onClick={() => {
+                            setTriageHours(forecast.proposed_hours_per_week);
+                            // The button disappears once triage matches; keep keyboard focus on the field.
+                            triageInput.current?.focus();
+                          }}
+                        >
+                          Reset to forecast ({forecast.proposed_hours_per_week})
+                        </Button>
+                      )}
                     </>
                   ) : (
                     line.proposed
@@ -271,8 +286,8 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
         ))}
       </div>
 
-      <Paper withBorder p="md">
-        <Title order={4} mb="xs">
+      <Paper withBorder p="md" component="section" aria-labelledby="assumptions-heading">
+        <Title order={4} mb="xs" id="assumptions-heading">
           Assumptions
         </Title>
         <Stack gap="xs">
@@ -364,15 +379,77 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
   );
 }
 
+// Read-only: where the forecast comes from, how far to trust it, and what it changes below.
+function ForecastPanel({ ctx }: { ctx: Context }) {
+  const { baseline, forecast, skills } = ctx;
+  const task = (id: string) => baseline.tasks.find((t) => t.id === id)!;
+  const from = task(forecast.task_id).hours_per_week;
+  const to = forecast.proposed_hours_per_week;
+  const skillFor = (taskId: string) => skills.find((s) => s.task_id === taskId);
+
+  return (
+    <Paper withBorder p="md" component="section" aria-labelledby="forecast-heading">
+      <Title order={4} id="forecast-heading">
+        Forecast opportunity
+      </Title>
+      <Text size="sm" c="dimmed" mb="sm">
+        {forecast.source} for AI-assisted triage · {forecast.estimated_at}
+      </Text>
+      <Stack gap="sm">
+        <div>
+          <Text size="sm" fw={700}>
+            Task
+          </Text>
+          <Text size="sm">
+            {task(forecast.task_id).name} {from} → {to} hours/week ({signed(to - from)})
+          </Text>
+        </div>
+        <div>
+          <Text size="sm" fw={700}>
+            Verification
+          </Text>
+          <Text size="sm">{forecast.pilot_validated ? 'Piloted. Not measured.' : 'Not piloted. Not measured.'}</Text>
+          <Text size="sm">Based on planning assumptions, not observed results.</Text>
+        </div>
+        <div>
+          <Text size="sm" fw={700}>
+            Outcome
+          </Text>
+          <Text size="sm">
+            If triage drops to {to}, {from - to} hours/week are released.
+          </Text>
+          <Text size="sm">You can allocate them to:</Text>
+          <List size="sm">
+            {forecast.allowed_allocation_task_ids.map((id) => {
+              const skill = skillFor(id);
+              return (
+                <List.Item key={id}>
+                  {task(id).name}
+                  {skill && ` — needs ${skill.skill.toLowerCase()} · coverage ${skill.coverage ?? 'unknown'}`}
+                </List.Item>
+              );
+            })}
+          </List>
+          <Text size="sm">
+            Your proposal below starts triage at {to}. You can change it.
+          </Text>
+        </div>
+      </Stack>
+    </Paper>
+  );
+}
+
 function HoursField(props: {
   label: string;
   value: HoursInput;
   onChange: (v: HoursInput) => void;
   error?: string | boolean;
   prefix?: string;
+  inputRef?: Ref<HTMLInputElement>;
 }) {
   return (
     <NumberInput
+      ref={props.inputRef}
       aria-label={props.label}
       value={props.value}
       onChange={props.onChange}
