@@ -147,7 +147,7 @@ Each item says what would justify building it.
 
 ## Time and status
 
-- **Time spent:** about 5 hours in total, including reading the brief, planning, building, a hands-on review of the built app with follow-up changes, and this handoff. A per-phase log was kept as the work went.
+- **Time spent:** 297 minutes (about 5 hours), including reading the brief, planning, building, a hands-on review of the built app with follow-up changes, the handoff and the walkthrough video. The per-phase log is in [docs/time-log.md](docs/time-log.md).
 - **Unfinished:** none of the brief's requirements are knowingly missing. The video walkthrough is sent separately (see Evidence).
 - **Not verified:**
   - Local start time on a clean machine. It is expected to be well under 10 minutes after Node 24 is installed, but nobody has timed it.
