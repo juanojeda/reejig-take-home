@@ -411,11 +411,11 @@ function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
       <Stack gap="sm">
         <div>
           <Text size="sm" fw={700}>
-            Task
+            Opportunity
           </Text>
           <Text size="sm">
-            <Value>{task(forecast.task_id).name}</Value> <Value>{from}</Value> → <Value>{to}</Value> {per}{' '}
-            (<Value>{signed(to - from)}</Value>)
+            If <Value>{task(forecast.task_id).name}</Value> drops to <Value>{to}</Value> {per}, <Value>{from - to}</Value>{' '}
+            {per} are released.
           </Text>
         </div>
         <div>
@@ -428,13 +428,9 @@ function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
         </div>
         <div>
           <Text size="sm" fw={700}>
-            Outcome
+            Next steps
           </Text>
-          <Text size="sm">
-            If <Value>{task(forecast.task_id).name}</Value> drops to <Value>{to}</Value> {per}, <Value>{from - to}</Value>{' '}
-            {per} are released.
-          </Text>
-          <Text size="sm">You can allocate them to:</Text>
+          <Text size="sm">You can allocate released hours to:</Text>
           <List size="sm">
             {forecast.allowed_allocation_task_ids.map((id) => {
               const skill = skillFor(id);
@@ -452,7 +448,8 @@ function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
             })}
           </List>
           <Text size="sm">
-            Your proposal below starts from this forecast. You can change it.
+            In your proposal below, you can change the forecast: reduce <Value>{task(forecast.task_id).name}</Value> by 0
+            to <Value>{from}</Value> {per}.
           </Text>
         </div>
       </Stack>

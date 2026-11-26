@@ -355,13 +355,20 @@ test('the forecast opportunity panel explains the starting point before the prop
 
   expect(text).toContain('Internal planning estimate · 2027-01-11');
   expect(text).not.toContain('AI-assisted');
-  expect(text).toMatch(/Triage incoming requests\s*72 → 48 hours\/week \(−24\)/);
+  expect(within(panel).getAllByText(/^(Opportunity|Verification|Next steps)$/).map((h) => h.textContent)).toEqual([
+    'Opportunity',
+    'Verification',
+    'Next steps',
+  ]);
+  expect(text).not.toMatch(/72 → 48/);
+  expect(within(panel).queryByText(/^(Task|Outcome)$/)).toBeNull();
   expect(text).toContain('Not piloted. Not measured.');
   expect(text).not.toContain('Based on planning assumptions');
   expect(text).toContain('If Triage incoming requests drops to 48 hours/week, 24 hours/week are released.');
   expect(within(panel).getByText('Resolve complex exceptions')).toBeTruthy();
   expect(within(panel).getByText(/Maintain the knowledge base/).closest('li')?.textContent).toMatch(/needs knowledge-base writing · coverage unknown/);
-  expect(text).toContain('Your proposal below starts from this forecast. You can change it.');
+  expect(text).toContain('You can allocate released hours to:');
+  expect(text).toContain('In your proposal below, you can change the forecast: reduce Triage incoming requests by 0 to 72 hours/week.');
   expect(text).not.toMatch(/AI forecast|savings|recommend/i);
 
   expect(within(panel).queryByRole('textbox')).toBeNull();
@@ -488,7 +495,6 @@ test('the forecast panel marks values from the data, including task names', asyn
       'Triage incoming requests',
       '72',
       '48',
-      '−24',
       '24',
       'Resolve complex exceptions',
       'Maintain the knowledge base',
@@ -497,5 +503,6 @@ test('the forecast panel marks values from the data, including task names', asyn
     ]),
   );
   // Fixed wording is not marked.
-  expect(values).not.toContain('You can allocate them to:');
+  expect(values).not.toContain('You can allocate released hours to:');
+  expect(values).not.toContain('0');
 });
