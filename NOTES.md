@@ -22,7 +22,12 @@ Then let them decide whether to accept the proposal (if it were still valid), or
 
 **A limitation.** The part I'd trust least is data concurrency. The brief says multi-user isn't required, but in my experience concurrent edits happen anyway (eg. two tabs, or two people). Saving replaces the draft with no version check, so the last save wins without any warning. I'd investigate by testing multiple sessions at once, with network throttling and network errors, to see how each affects data persistence and the user experience.
 
-**Agent and tools.** I used Claude Code (Opus 5.5) alongside Matt Pocock's skills and workflow to flesh out the problem space and solution scope, then turn it into a spec and small end-to-end slices. Independent sub-agents reviewed each change against coding standards and against the spec. After the build, I reviewed the app myself (human in the loop), and ran smaller spec sessions to work through the changes it needed. I also kept a persistent log to track time and decisions.
+**Agent and tools.**
+- Claude Code (Opus 5.5) as the agent
+- Matt Pocock's skills and workflow to flesh out the problem space and solution scope, then turn it into a spec and small end-to-end slices
+- Independent sub-agents to review each change against coding standards and against the spec
+- My own review of the running app after the build (human in the loop), with smaller spec sessions to work through the changes it needed
+- A persistent log to track time and decisions
 
 **A delegated task and how I checked it.** I delegated building each slice to the agent, and checked it in three layers:
 - Test-driven development on test seams agreed up front (the rules module, the API, and the screen)
