@@ -64,9 +64,9 @@ export function evaluateProposal(decisions: UncheckedDecisions, { baseline, fore
       const { task_id, hours } = a as { task_id: string; hours: unknown };
       const field = `allocations.${task_id}`;
       if (task_id === forecast.task_id || !forecast.allowed_allocation_task_ids.includes(task_id)) {
-        errors.push({ field, message: 'Hours can only be added to the allowed tasks' });
+        errors.push({ field, message: 'You can add hours only to the allowed tasks' });
       } else if (added.has(task_id)) {
-        errors.push({ field, message: 'Listed more than once' });
+        errors.push({ field, message: 'You listed this task more than once' });
       } else if (!isWholeHours(hours)) {
         errors.push({ field, message: 'Enter a whole number of hours, 0 or more' });
       } else {
@@ -81,7 +81,7 @@ export function evaluateProposal(decisions: UncheckedDecisions, { baseline, fore
   if (unallocated < 0) {
     errors.push({
       field: 'allocations',
-      message: `Allocated ${allocated} h but only ${released} h released — over by ${-unallocated} h`,
+      message: `Allocated ${allocated} hours, but the plan releases only ${released}. Over by ${-unallocated} hours`,
     });
   }
 
@@ -92,7 +92,7 @@ export function evaluateProposal(decisions: UncheckedDecisions, { baseline, fore
   if (!rationale) {
     errors.push({ field: 'rationale', message: 'Write a short rationale' });
   } else if (rationale.length > RATIONALE_MAX) {
-    errors.push({ field: 'rationale', message: `Keep the rationale to ${RATIONALE_MAX} characters (now ${rationale.length})` });
+    errors.push({ field: 'rationale', message: `Keep the rationale to ${RATIONALE_MAX} characters. It has ${rationale.length}` });
   }
 
   const tasks = baseline.tasks.map((t): TaskLine => {

@@ -50,7 +50,7 @@ test('the 12-hour case: triage 60 with 20 allocated is over by 8, and the input 
   const r = evaluateProposal(d, ref);
   expect(r).toMatchObject({ released: 12, allocated: 20, unallocated: -8, valid: false, reconciles: false });
   expect(r.errors).toEqual([
-    { field: 'allocations', message: 'Allocated 20 h but only 12 h released — over by 8 h' },
+    { field: 'allocations', message: 'Allocated 20 hours, but the plan releases only 12. Over by 8 hours' },
   ]);
   expect(d).toEqual(before);
 });

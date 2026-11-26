@@ -29,7 +29,7 @@ afterEach(async () => {
 test('shows the baseline week with its assumptions and the knowledge-base skill gap', async () => {
   render(<App />);
 
-  expect(await screen.findByRole('heading', { name: 'Customer Support — capacity proposal' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Customer Support capacity proposal' })).toBeTruthy();
   const rows = await screen.findAllByRole('row');
   const taskRow = (name: string) => rows.find((r) => r.textContent?.includes(name))!;
 
@@ -46,18 +46,18 @@ test('shows the baseline week with its assumptions and the knowledge-base skill 
   }
   expect(within(taskRow('Total')).getAllByText('160').length).toBeGreaterThan(0);
 
-  expect(within(taskRow('Maintain the knowledge base')).getByText(/Needs: knowledge-base writing · Coverage: unknown/)).toBeTruthy();
+  expect(within(taskRow('Maintain the knowledge base')).getByText(/Needs knowledge-base writing\. Coverage unknown\./)).toBeTruthy();
   for (const task of ['Triage incoming requests', 'Resolve complex exceptions', 'Coach the team', 'Review quality and escalations']) {
-    expect(taskRow(task).textContent).not.toMatch(/Needs:/);
+    expect(taskRow(task).textContent).not.toMatch(/Needs /);
   }
 
   const assumptions = screen.getByRole('region', { name: 'Assumptions' });
   const said = (assumptions.textContent ?? '').replace(/\s+/g, ' ');
   expect(within(assumptions).getByRole('heading', { name: 'Data' })).toBeTruthy();
-  expect(said).toContain('Baseline: Team manager planning input (baseline-1), updated 2027-01-08. Not measured by telemetry.');
-  expect(said).toContain('Forecast opportunity: Triage incoming requests 72 → 48 hours/week. Not validated by a pilot.');
+  expect(said).toContain('Baseline: Team manager planning input, revision baseline-1, updated 2027-01-08. Not measured by telemetry.');
+  expect(said).toContain('Forecast opportunity: Triage incoming requests from 72 to 48 hours a week. Not validated by a pilot.');
   expect(within(assumptions).getByRole('heading', { name: 'Skills needed' })).toBeTruthy();
-  expect(said).toContain('Knowledge-base writing: coverage unknown.');
+  expect(said).toContain('Knowledge-base writing coverage is unknown.');
   expect(said).toContain('Note: Manager suspects stronger writing skills are needed; current coverage is unknown.');
   expect(screen.queryByText(/fictional/i)).toBeNull();
 
@@ -96,11 +96,11 @@ test('planning the 24-hour example updates every total as the manager types', as
   const status = within(totalsCheck()).getByText('✓ Totals reconcile');
   expect(status.getAttribute('aria-live')).toBe('polite');
   expect(totalsCheck().getAttribute('aria-live')).toBeNull();
-  expect(totalsItem(/^Released/)).toBe('24');
-  expect(totalsItem(/^Allocated/)).toBe('20');
+  expect(totalsItem(/^Hours released/)).toBe('24');
+  expect(totalsItem(/^Hours allocated/)).toBe('20');
   expect(totalsItem(/^Unallocated/)).toBe('4');
   const table = screen.getByRole('table', { name: 'Proposal' });
-  expect(within(table).queryByText(/Released|Allocated hours|Unallocated|Check:/)).toBeNull();
+  expect(within(table).queryByText(/Hours released|Hours allocated|Unallocated|Check:/)).toBeNull();
 
   // Every row shows baseline, change and proposed.
   const triageRow = cells(await rowOf(/^Triage incoming requests/));
@@ -116,7 +116,7 @@ test('planning the 24-hour example updates every total as the manager types', as
   await user.type(triage, '22');
   expect(screen.getByRole('button', { name: 'Reset to forecast (−24)' })).toBeTruthy();
   expect(screen.queryByText('From forecast')).toBeNull();
-  expect(totalsItem(/^Released/)).toBe('22');
+  expect(totalsItem(/^Hours released/)).toBe('22');
 });
 
 test('an emptied field shows a required error', async () => {
@@ -146,11 +146,11 @@ test('saving a draft records it, and reopening the app loads it back', async () 
   const knowledge = screen.getByRole('textbox', { name: 'Added hours: Maintain the knowledge base' });
   await user.clear(knowledge);
   await user.type(knowledge, '4');
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Priya Nair — Team Lead');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Priya Nair, Team Lead');
   await user.type(screen.getByRole('textbox', { name: 'Rationale' }), 'Pilot first.');
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
 
-  expect(await screen.findByText('Draft — not approved')).toBeTruthy();
+  expect(await screen.findByText('Draft, not approved')).toBeTruthy();
   expect(screen.getByText(/Last saved/)).toBeTruthy();
   expect(screen.getByText(/Author: Sam Okafor/)).toBeTruthy();
   expect(screen.getByText(/Owner: Priya Nair/)).toBeTruthy();
@@ -170,7 +170,7 @@ test('saving a draft records it, and reopening the app loads it back', async () 
   expect((screen.getByRole('textbox', { name: 'Reduced hours: Triage incoming requests' }) as HTMLInputElement).value).toBe('−24');
   expect((screen.getByRole('combobox', { name: 'Accountable owner' }) as HTMLSelectElement).value).toBe('user-priya');
   expect((screen.getByRole('textbox', { name: 'Rationale' }) as HTMLTextAreaElement).value).toBe('Pilot first. Then review.');
-  expect(screen.getByText('Draft — not approved')).toBeTruthy();
+  expect(screen.getByText('Draft, not approved')).toBeTruthy();
 });
 
 async function fillValidDraft(user: ReturnType<typeof userEvent.setup>) {
@@ -180,7 +180,7 @@ async function fillValidDraft(user: ReturnType<typeof userEvent.setup>) {
   const knowledge = screen.getByRole('textbox', { name: 'Added hours: Maintain the knowledge base' });
   await user.clear(knowledge);
   await user.type(knowledge, '4');
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Priya Nair — Team Lead');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Priya Nair, Team Lead');
   await user.type(screen.getByRole('textbox', { name: 'Rationale' }), 'Pilot first.');
   return { exceptions, knowledge };
 }
@@ -203,12 +203,12 @@ test('the 12-hour case keeps the values, shows the exact overage and blocks save
   expect(triage.getAttribute('aria-invalid')).toBe('true');
   expect((save as HTMLButtonElement).disabled).toBe(true);
   expect(within(totalsCheck()).getByText("✗ Totals don't reconcile")).toBeTruthy();
-  expect(totalsItem(/^Released/)).toBe('12');
-  expect(totalsItem(/^Allocated/)).toBe('20');
+  expect(totalsItem(/^Hours released/)).toBe('12');
+  expect(totalsItem(/^Hours allocated/)).toBe('20');
   expect(totalsItem(/^Over-allocated by/)).toBe('8');
   expect(within(totalsCheck()).queryByText(/^Unallocated/)).toBeNull();
   const reason = screen.getByTestId('save-blocked-reason');
-  expect(reason.textContent).toContain('Allocated 20 h but only 12 h released — over by 8 h');
+  expect(reason.textContent).toBe("Can't save yet. Allocated 20 hours, but the plan releases only 12. Over by 8 hours.");
 
   // The manager fixes it by hand: lower exceptions to 8.
   await user.clear(exceptions);
@@ -237,7 +237,7 @@ test('owner and rationale errors show on their fields once touched', async () =>
 
   await user.click(rationale);
   await user.paste('x'.repeat(501));
-  expect(described(rationale)).toContain('Keep the rationale to 500 characters (now 501)');
+  expect(described(rationale)).toContain('Keep the rationale to 500 characters. It has 501');
 
   const owner = screen.getByRole('combobox', { name: 'Accountable owner' });
   expect(owner.getAttribute('aria-invalid')).not.toBe('true');
@@ -264,11 +264,11 @@ test('field errors from a 422 show on the matching fields', async () => {
 
   expect(await screen.findByText('That person has left the team')).toBeTruthy();
   expect(screen.getByRole('combobox', { name: 'Accountable owner' }).getAttribute('aria-invalid')).toBe('true');
-  expect(screen.getByText(/Not saved — fix the highlighted fields/)).toBeTruthy();
+  expect(screen.getByText(/Not saved. Fix the highlighted fields/)).toBeTruthy();
   expect(screen.getByText('Not saved yet')).toBeTruthy();
 
   // Changing the field clears the server's error for it.
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Jordan Lee — Head of Customer Operations');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Jordan Lee, Head of Customer Operations');
   expect(screen.queryByText('That person has left the team')).toBeNull();
 });
 
@@ -281,7 +281,7 @@ test('a 422 with no field errors is treated as a failed save', async () => {
     init?.method === 'PUT' ? new Response('{}', { status: 422 }) : toServer(url, init),
   );
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
-  expect(await screen.findByText(/Not saved — your changes are kept/)).toBeTruthy();
+  expect(await screen.findByText(/Not saved. Your changes are still here/)).toBeTruthy();
 });
 
 // Make every PUT fail in the given way until `recover()` is called; reads still reach the real API.
@@ -305,7 +305,7 @@ test.each(['server error', 'network error'] as const)(
     render(<App />);
     await fillValidDraft(user);
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
-    const savedAt = (el: HTMLElement) => el.textContent?.match(/Last saved ([^·]+)/)?.[1].trim();
+    const savedAt = (el: HTMLElement) => el.textContent?.match(/Last saved (.+?)\.(?:\s|$)/)?.[1].trim();
     const lastSaved = savedAt(await screen.findByText(/Last saved/));
     expect(lastSaved).toBeTruthy();
 
@@ -313,7 +313,7 @@ test.each(['server error', 'network error'] as const)(
     const { recover } = failSaves(how);
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
 
-    expect(await screen.findByText('Not saved — your changes are kept. Try again.')).toBeTruthy();
+    expect(await screen.findByText('Not saved. Your changes are still here. Try again.')).toBeTruthy();
     expect((screen.getByRole('textbox', { name: 'Rationale' }) as HTMLTextAreaElement).value).toBe('Pilot first. Then review.');
     expect((screen.getByRole('textbox', { name: 'Added hours: Resolve complex exceptions' }) as HTMLInputElement).value).toBe('+16');
     expect(savedAt(screen.getByText(/Last saved/))).toBe(lastSaved);
@@ -324,7 +324,7 @@ test.each(['server error', 'network error'] as const)(
     recover();
     await user.click(save);
     await vi.waitFor(() => expect(screen.queryByText(/Unsaved changes/)).toBeNull());
-    expect(screen.queryByText('Not saved — your changes are kept. Try again.')).toBeNull();
+    expect(screen.queryByText('Not saved. Your changes are still here. Try again.')).toBeNull();
   },
 );
 
@@ -344,7 +344,7 @@ test('leaving the page warns only while there are unsaved changes', async () => 
   expect(leave()).toBe(true);
 
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
-  await screen.findByText('Draft — not approved');
+  await screen.findByText('Draft, not approved');
   await vi.waitFor(() => expect(leave()).toBe(false));
 });
 
@@ -353,7 +353,7 @@ test('the forecast opportunity panel explains the starting point before the prop
   const panel = await screen.findByRole('region', { name: 'Forecast opportunity' });
   const text = panel.textContent ?? '';
 
-  expect(text).toContain('Internal planning estimate · 2027-01-11');
+  expect(text).toContain('Internal planning estimate, 2027-01-11');
   expect(text).not.toContain('AI-assisted');
   expect(within(panel).getAllByText(/^(Opportunity|Verification|Next steps)$/).map((h) => h.textContent)).toEqual([
     'Opportunity',
@@ -364,11 +364,11 @@ test('the forecast opportunity panel explains the starting point before the prop
   expect(within(panel).queryByText(/^(Task|Outcome)$/)).toBeNull();
   expect(text).toContain('Not piloted. Not measured.');
   expect(text).not.toContain('Based on planning assumptions');
-  expect(text).toContain('Spending 48 instead of 72 hours/week on Triage incoming requests would release 24 hours/week.');
+  expect(text).toContain('Spending 48 instead of 72 hours a week on Triage incoming requests would release 24 hours a week.');
   expect(within(panel).getByText('Resolve complex exceptions')).toBeTruthy();
-  expect(within(panel).getByText(/Maintain the knowledge base/).closest('li')?.textContent).toMatch(/needs knowledge-base writing · coverage unknown/);
+  expect(within(panel).getByText(/Maintain the knowledge base/).closest('li')?.textContent).toMatch(/Needs knowledge-base writing\. Coverage unknown\./);
   expect(text).toContain('You can allocate released hours to:');
-  expect(text).toContain('In the proposal below, you can cut time on Triage incoming requests by any amount from 0 to 72 hours/week.');
+  expect(text).toContain('In the proposal below, you can cut time on Triage incoming requests by any amount from 0 to 72 hours a week.');
   expect(text).not.toMatch(/AI forecast|savings|recommend/i);
 
   expect(within(panel).queryByRole('textbox')).toBeNull();
@@ -386,12 +386,12 @@ test('reset to forecast restores the forecast value and the totals', async () =>
   const triage = await screen.findByRole('textbox', { name: 'Reduced hours: Triage incoming requests' });
   await user.clear(triage);
   await user.type(triage, '12');
-  expect(totalsItem(/^Released/)).toBe('12');
+  expect(totalsItem(/^Hours released/)).toBe('12');
 
   await user.click(screen.getByRole('button', { name: 'Reset to forecast (−24)' }));
   expect((triage as HTMLInputElement).value).toBe('−24');
   expect(document.activeElement).toBe(triage);
-  expect(totalsItem(/^Released/)).toBe('24');
+  expect(totalsItem(/^Hours released/)).toBe('24');
   expect(screen.queryByRole('button', { name: /Reset to forecast/ })).toBeNull();
   expect(screen.getByText('From forecast')).toBeTruthy();
 });
@@ -409,7 +409,7 @@ test('a server error on the allocations as a whole shows in the not-saved alert'
       : toServer(url, init),
   );
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
-  const alert = await screen.findByText(/Not saved — fix the highlighted fields/);
+  const alert = await screen.findByText(/Not saved. Fix the highlighted fields/);
   expect(alert.textContent).toContain('Allocations changed on the server');
 });
 
@@ -423,7 +423,7 @@ test('the triage change takes the size of the reduction, 0 to 72', async () => {
   await user.type(triage, '12');
   expect((triage as HTMLInputElement).value).toBe('−12');
   expect(cells(await rowOf(/^Triage incoming requests/)).at(-1)).toBe('60');
-  expect(totalsItem(/^Released/)).toBe('12');
+  expect(totalsItem(/^Hours released/)).toBe('12');
 
   await user.clear(triage);
   await user.type(triage, '73');
@@ -438,10 +438,10 @@ test('a saved triage change reopens as the same reduction', async () => {
   const triage = await screen.findByRole('textbox', { name: 'Reduced hours: Triage incoming requests' });
   await user.clear(triage);
   await user.type(triage, '12');
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Priya Nair — Team Lead');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Priya Nair, Team Lead');
   await user.type(screen.getByRole('textbox', { name: 'Rationale' }), 'Cautious plan.');
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
-  await screen.findByText('Draft — not approved');
+  await screen.findByText('Draft, not approved');
 
   unmount();
   render(<App />);

@@ -119,7 +119,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
   }, [dirty]);
   const userName = (id: string) => users.find((u) => u.id === id)?.name ?? id;
   const author = users.find((u) => u.id === (saved?.author_user_id ?? currentUser.id)) ?? currentUser;
-  const per = `hours/${ctx.team.period}`;
+  const per = `hours a ${ctx.team.period}`;
 
   async function save() {
     setSaving(true);
@@ -174,7 +174,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
 
   return (
     <Stack>
-      <Title order={2}>{ctx.team.name} — capacity proposal</Title>
+      <Title order={2}>{ctx.team.name} capacity proposal</Title>
       <Text size="sm" c="dimmed">
         Signed in as {currentUser.name}, {currentUser.title}
       </Text>
@@ -281,7 +281,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
         </Table.Tfoot>
       </Table>
 
-      <TotalsCheck result={result} per={per} />
+      <TotalsCheck result={result} period={ctx.team.period} />
 
       <Paper withBorder p="md" component="section" aria-labelledby="assumptions-heading">
         <Title order={4} mb="xs" id="assumptions-heading">
@@ -293,12 +293,12 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
         </Title>
         <List size="sm" mb="sm">
           <List.Item>
-            <b>Baseline:</b> {baseline.source} ({baseline.id}), updated {baseline.updated_at}.{' '}
+            <b>Baseline:</b> {baseline.source}, revision {baseline.id}, updated {baseline.updated_at}.{' '}
             {baseline.is_measured_telemetry ? 'Measured by telemetry.' : 'Not measured by telemetry.'}
           </List.Item>
           <List.Item>
-            <b>Forecast opportunity:</b> {taskName(forecast.task_id)} {baselineTriage} → {forecast.proposed_hours_per_week}{' '}
-            {per}. {forecast.pilot_validated ? 'Validated by a pilot.' : 'Not validated by a pilot.'}
+            <b>Forecast opportunity:</b> {taskName(forecast.task_id)} from {baselineTriage} to{' '}
+            {forecast.proposed_hours_per_week} {per}. {forecast.pilot_validated ? 'Validated by a pilot.' : 'Not validated by a pilot.'}
           </List.Item>
         </List>
         <Title order={5} mb={4}>
@@ -307,7 +307,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
         <List size="sm">
           {skills.map((s) => (
             <List.Item key={s.task_id}>
-              {s.skill}: coverage {s.coverage ?? 'unknown'}.
+              {s.skill} coverage is {s.coverage ?? 'unknown'}.
               {/* Free text from the source, shown as written. */}
               <Text size="sm" c="dimmed" fs="italic" pl="sm" mt={4} style={{ borderLeft: '3px solid var(--mantine-color-gray-4)' }}>
                 Note: {s.note}
@@ -334,12 +334,12 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
             error={decisionError('owner_user_id')}
             data={[
               { value: '', label: 'Choose an owner', disabled: true },
-              ...users.map((u) => ({ value: u.id, label: `${u.name} — ${u.title}` })),
+              ...users.map((u) => ({ value: u.id, label: `${u.name}, ${u.title}` })),
             ]}
           />
           <Textarea
             label="Rationale"
-            description={`Why this split? ${rationale.trim().length}/${RATIONALE_MAX} characters`}
+            description={`Why this split? ${rationale.trim().length} of ${RATIONALE_MAX} characters`}
             value={rationale}
             onChange={(e) => {
               setRationale(e.currentTarget.value);
@@ -353,12 +353,12 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
             Author: {author.name}
           </Text>
           <Text size="sm">
-            Status: <b>{saved ? 'Draft — not approved' : 'Not saved yet'}</b>
+            Status: <b>{saved ? 'Draft, not approved' : 'Not saved yet'}</b>.
             {saved && (
               <>
                 {' '}
-                · Owner: {userName(saved.owner_user_id)} · Last saved {new Date(saved.updated_at).toLocaleString()}
-                {showUnsavedLabel && <b> · Unsaved changes</b>}
+                Owner: {userName(saved.owner_user_id)}. Last saved {new Date(saved.updated_at).toLocaleString()}.
+                {showUnsavedLabel && <b> Unsaved changes.</b>}
               </>
             )}
           </Text>
@@ -368,14 +368,14 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
             </Button>
             {!result.valid && (
               <Text size="sm" c="dimmed" data-testid="save-blocked-reason">
-                Can't save yet: {blockedReasons.join(' · ')}
+                Can't save yet. {blockedReasons.join('. ')}.
               </Text>
             )}
           </Group>
-          {saveFailed && <Alert color="red">Not saved — your changes are kept. Try again.</Alert>}
+          {saveFailed && <Alert color="red">Not saved. Your changes are still here. Try again.</Alert>}
           {serverErrors.length > 0 && (
             <Alert color="red">
-              Not saved — fix the highlighted fields. Your changes are kept.
+              Not saved. Fix the highlighted fields and try again.
               {otherServerErrors.map((e, i) => (
                 <div key={i}>{e.message}</div>
               ))}
@@ -406,7 +406,7 @@ function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
         Forecast opportunity
       </Title>
       <Text size="sm" c="dimmed" mb="sm">
-        {forecast.source} · {forecast.estimated_at}
+        {forecast.source}, {forecast.estimated_at}
       </Text>
       <Stack gap="sm">
         <div>
@@ -439,8 +439,8 @@ function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
                   <Value>{task(id).name}</Value>
                   {skill && (
                     <>
-                      {' '}
-                      — needs <Value>{skill.skill.toLowerCase()}</Value> · coverage <Value>{skill.coverage ?? 'unknown'}</Value>
+. Needs <Value>{skill.skill.toLowerCase()}</Value>. Coverage{' '}
+                      <Value>{skill.coverage ?? 'unknown'}</Value>.
                     </>
                   )}
                 </List.Item>
@@ -498,7 +498,7 @@ function HoursField(props: {
 }
 
 // Whether released hours cover the allocations, as line items. Only the status line is announced.
-function TotalsCheck({ result, per }: { result: ProposalResult; per: string }) {
+function TotalsCheck({ result, period }: { result: ProposalResult; period: string }) {
   const over = result.unallocated < 0;
   return (
     <Paper withBorder p="md" component="section" aria-label="Totals check" maw={360} ml="auto">
@@ -509,13 +509,13 @@ function TotalsCheck({ result, per }: { result: ProposalResult; per: string }) {
         <Table.Tbody>
           <Table.Tr>
             <Table.Th scope="row" fw={400}>
-              Released {per}
+              Hours released each {period}
             </Table.Th>
             <Table.Td ta="right">{result.released}</Table.Td>
           </Table.Tr>
           <Table.Tr>
             <Table.Th scope="row" fw={400}>
-              Allocated {per}
+              Hours allocated each {period}
             </Table.Th>
             <Table.Td ta="right">{result.allocated}</Table.Td>
           </Table.Tr>
@@ -534,5 +534,5 @@ function TotalsCheck({ result, per }: { result: ProposalResult; per: string }) {
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 function skillNote(s: Skill) {
-  return `Needs: ${s.skill.toLowerCase()} · Coverage: ${s.coverage ?? 'unknown'}`;
+  return `Needs ${s.skill.toLowerCase()}. Coverage ${s.coverage ?? 'unknown'}.`;
 }
