@@ -16,5 +16,5 @@ Sets up the repo (TypeScript, Vite + React + Mantine, Express, `node:sqlite`, Vi
 - [x] Skill note is visible on the knowledge row; no skill note on other rows (usability seam test, jsdom with `matchMedia` + `ResizeObserver` stubs)
 - [x] Rules module exists with one passing test (seam wired; rules come in 02)
 - [x] No copy says "savings", shows dollars, or calls the forecast a recommendation / AI estimate
-- [x] Seed users are labelled fictional
+- [x] Seed users are labelled fictional — *superseded (spec Amendment 5): no on-screen label; README says the seed users are fictional*
 - [x] README has prerequisites and run/test commands

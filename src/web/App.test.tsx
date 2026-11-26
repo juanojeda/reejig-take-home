@@ -59,7 +59,7 @@ test('shows the baseline week with its assumptions and the knowledge-base skill 
   expect(within(assumptions).getByRole('heading', { name: 'Skills needed' })).toBeTruthy();
   expect(said).toContain('Knowledge-base writing: coverage unknown.');
   expect(said).toContain('Note: Manager suspects stronger writing skills are needed; current coverage is unknown.');
-  expect(screen.getAllByText(/fictional/i).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/fictional/i)).toBeNull();
 
   expect(document.body.textContent).not.toMatch(/savings|\$\s?\d|headcount|recommend|AI estimate/i);
 });
@@ -357,7 +357,7 @@ test('the forecast opportunity panel explains the starting point before the prop
   expect(text).not.toContain('AI-assisted');
   expect(text).toMatch(/Triage incoming requests\s*72 → 48 hours\/week \(−24\)/);
   expect(text).toContain('Not piloted. Not measured.');
-  expect(text).toContain('Based on planning assumptions, not observed results.');
+  expect(text).not.toContain('Based on planning assumptions');
   expect(text).toContain('If Triage incoming requests drops to 48 hours/week, 24 hours/week are released.');
   expect(within(panel).getByText('Resolve complex exceptions')).toBeTruthy();
   expect(within(panel).getByText(/Maintain the knowledge base/).textContent).toMatch(/needs knowledge-base writing · coverage unknown/);
@@ -472,12 +472,9 @@ test('arrow keys on the triage change move the signed value: up is −23, down i
   expect((triage as HTMLInputElement).value).toBe('−72');
 });
 
-test('copy follows the data flags: non-fictional users and measured outcomes', async () => {
-  db.prepare("UPDATE reference SET data = json_set(data, '$.fictional', json('false')) WHERE kind = 'user'").run();
+test('verification follows the measured-outcomes data', async () => {
   db.prepare("UPDATE reference SET data = json_set(data, '$.measured_outcomes', json('{\"triage_hours\":50}')) WHERE kind = 'forecast'").run();
   render(<App />);
   const panel = await screen.findByRole('region', { name: 'Forecast opportunity' });
   expect(panel.textContent).toContain('Not piloted. Measured.');
-  expect(panel.textContent).not.toContain('Based on planning assumptions');
-  expect(screen.queryByText(/fictional/i)).toBeNull();
 });

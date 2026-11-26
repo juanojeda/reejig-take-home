@@ -16,3 +16,5 @@ Spec: Amendment 1 in `2026-11-26 - Team capacity proposal spec.md` (stories 49â€
 - [x] Triage shows a quiet "From forecast" label at the forecast value, in the same fixed-height slot as the reset link (revised after build)
 - [x] Changing triage shows "Reset to forecast (48)"; clicking it restores 48 and the totals (usability seam test)
 - [x] Assumptions block still lists baseline, forecast and skill gap
+
+*Superseded copy (spec Amendment 5): the "Based on planning assumptions, not observed results." sentence is removed.*

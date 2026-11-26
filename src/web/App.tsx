@@ -177,7 +177,6 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
       <Title order={2}>{ctx.team.name} — capacity proposal</Title>
       <Text size="sm" c="dimmed">
         Signed in as {currentUser.name}, {currentUser.title}
-        {currentUser.fictional && ' (fictional user)'}
       </Text>
 
       <ForecastPanel ctx={ctx} per={per} />
@@ -352,7 +351,6 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
           />
           <Text size="sm">
             Author: {author.name}
-            {author.fictional && ' (fictional user)'}
           </Text>
           <Text size="sm">
             Status: <b>{saved ? 'Draft — not approved' : 'Not saved yet'}</b>
@@ -426,7 +424,6 @@ function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
           <Text size="sm">
             {forecast.pilot_validated ? 'Piloted.' : 'Not piloted.'} {measured ? 'Measured.' : 'Not measured.'}
           </Text>
-          {!measured && <Text size="sm">Based on planning assumptions, not observed results.</Text>}
         </div>
         <div>
           <Text size="sm" fw={700}>
