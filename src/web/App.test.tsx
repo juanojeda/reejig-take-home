@@ -50,12 +50,14 @@ test('shows the baseline week with its assumptions and the knowledge-base skill 
     expect(taskRow(task).textContent).not.toMatch(/Needs:/);
   }
 
-  const assumptions = within(screen.getByRole('region', { name: 'Assumptions' }));
-  expect(assumptions.getByText(/planning input, not verified or measured/i)).toBeTruthy();
-  expect(assumptions.getByText(/Internal planning estimate/)).toBeTruthy();
-  expect(assumptions.getByText(/2027-01-08/)).toBeTruthy();
-  expect(assumptions.getByText(/2027-01-11/)).toBeTruthy();
-  expect(assumptions.getByText(/not piloted, not measured/i)).toBeTruthy();
+  const assumptions = screen.getByRole('region', { name: 'Assumptions' });
+  const said = (assumptions.textContent ?? '').replace(/\s+/g, ' ');
+  expect(within(assumptions).getByRole('heading', { name: 'Data' })).toBeTruthy();
+  expect(said).toContain('Baseline: Team manager planning input (baseline-1), updated 2027-01-08. Not measured by telemetry.');
+  expect(said).toContain('Forecast opportunity: Triage incoming requests 72 → 48 hours/week. Not validated by a pilot.');
+  expect(within(assumptions).getByRole('heading', { name: 'Skills needed' })).toBeTruthy();
+  expect(said).toContain('Knowledge-base writing: coverage unknown.');
+  expect(said).toContain('Note: Manager suspects stronger writing skills are needed; current coverage is unknown.');
   expect(screen.getAllByText(/fictional/i).length).toBeGreaterThan(0);
 
   expect(document.body.textContent).not.toMatch(/savings|\$\s?\d|headcount|recommend|AI estimate/i);
@@ -366,7 +368,7 @@ test('the forecast opportunity panel explains the starting point before the prop
   expect(panel.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
   // The Assumptions block keeps its forecast line.
-  expect(within(screen.getByRole('region', { name: 'Assumptions' })).getByText(/Triage forecast/)).toBeTruthy();
+  expect(within(screen.getByRole('region', { name: 'Assumptions' })).getByText(/Forecast opportunity:/)).toBeTruthy();
 });
 
 test('reset to forecast restores the forecast value and the totals', async () => {

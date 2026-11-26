@@ -285,22 +285,34 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
         <Title order={4} mb="xs" id="assumptions-heading">
           Assumptions
         </Title>
-        <Stack gap="xs">
-          <Text size="sm">
-            <b>Baseline</b> ({baseline.id}): {baseline.source}, updated {baseline.updated_at}.{' '}
-            {baseline.is_measured_telemetry ? 'Measured.' : 'A planning input, not verified or measured.'}
-          </Text>
-          <Text size="sm">
-            <b>Triage forecast</b>: {baselineTriage} →{' '}
-            {forecast.proposed_hours_per_week} hours/week. {forecast.source} for AI-assisted triage, dated{' '}
-            {forecast.estimated_at}. {forecast.pilot_validated ? 'Piloted, not measured.' : 'Not piloted, not measured.'}
-          </Text>
+        {/* Every value comes from the reference data; only the labels are fixed. */}
+        <Title order={5} mb={4}>
+          Data
+        </Title>
+        <List size="sm" mb="sm">
+          <List.Item>
+            <b>Baseline:</b> {baseline.source} ({baseline.id}), updated {baseline.updated_at}.{' '}
+            {baseline.is_measured_telemetry ? 'Measured by telemetry.' : 'Not measured by telemetry.'}
+          </List.Item>
+          <List.Item>
+            <b>Forecast opportunity:</b> {taskName(forecast.task_id)} {baselineTriage} → {forecast.proposed_hours_per_week}{' '}
+            hours/week. {forecast.pilot_validated ? 'Validated by a pilot.' : 'Not validated by a pilot.'}
+          </List.Item>
+        </List>
+        <Title order={5} mb={4}>
+          Skills needed
+        </Title>
+        <List size="sm">
           {skills.map((s) => (
-            <Text size="sm" key={s.task_id}>
-              <b>Skill gap</b> ({taskName(s.task_id)}): {skillNote(s)}. {s.note}
-            </Text>
+            <List.Item key={s.task_id}>
+              {s.skill}: coverage {s.coverage ?? 'unknown'}.
+              {/* Free text from the source, shown as written. */}
+              <Text size="sm" c="dimmed" fs="italic" pl="sm" mt={4} style={{ borderLeft: '3px solid var(--mantine-color-gray-4)' }}>
+                Note: {s.note}
+              </Text>
+            </List.Item>
           ))}
-        </Stack>
+        </List>
       </Paper>
 
       <Paper withBorder p="md">
