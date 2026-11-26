@@ -360,7 +360,7 @@ test('the forecast opportunity panel explains the starting point before the prop
   expect(text).not.toContain('Based on planning assumptions');
   expect(text).toContain('If Triage incoming requests drops to 48 hours/week, 24 hours/week are released.');
   expect(within(panel).getByText('Resolve complex exceptions')).toBeTruthy();
-  expect(within(panel).getByText(/Maintain the knowledge base/).textContent).toMatch(/needs knowledge-base writing · coverage unknown/);
+  expect(within(panel).getByText(/Maintain the knowledge base/).closest('li')?.textContent).toMatch(/needs knowledge-base writing · coverage unknown/);
   expect(text).toContain('Your proposal below starts from this forecast. You can change it.');
   expect(text).not.toMatch(/AI forecast|savings|recommend/i);
 
@@ -477,4 +477,25 @@ test('verification follows the measured-outcomes data', async () => {
   render(<App />);
   const panel = await screen.findByRole('region', { name: 'Forecast opportunity' });
   expect(panel.textContent).toContain('Not piloted. Measured.');
+});
+
+test('the forecast panel marks values from the data, including task names', async () => {
+  render(<App />);
+  const panel = await screen.findByRole('region', { name: 'Forecast opportunity' });
+  const values = [...panel.querySelectorAll('[data-value]')].map((el) => el.textContent);
+  expect(values).toEqual(
+    expect.arrayContaining([
+      'Triage incoming requests',
+      '72',
+      '48',
+      '−24',
+      '24',
+      'Resolve complex exceptions',
+      'Maintain the knowledge base',
+      'knowledge-base writing',
+      'unknown',
+    ]),
+  );
+  // Fixed wording is not marked.
+  expect(values).not.toContain('You can allocate them to:');
 });

@@ -16,7 +16,7 @@ import {
   Textarea,
   Title,
 } from '@mantine/core';
-import { useEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import type { Context, Proposal, ProposalDecisions, Skill } from '../shared/context.ts';
 import { evaluateProposal, RATIONALE_MAX, totalHours, type FieldError, type ProposalResult } from '../shared/rules.ts';
 
@@ -414,7 +414,8 @@ function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
             Task
           </Text>
           <Text size="sm">
-            {task(forecast.task_id).name} {from} → {to} {per} ({signed(to - from)})
+            <Value>{task(forecast.task_id).name}</Value> <Value>{from}</Value> → <Value>{to}</Value> {per}{' '}
+            (<Value>{signed(to - from)}</Value>)
           </Text>
         </div>
         <div>
@@ -430,7 +431,8 @@ function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
             Outcome
           </Text>
           <Text size="sm">
-            If {task(forecast.task_id).name} drops to {to} {per}, {from - to} {per} are released.
+            If <Value>{task(forecast.task_id).name}</Value> drops to <Value>{to}</Value> {per}, <Value>{from - to}</Value>{' '}
+            {per} are released.
           </Text>
           <Text size="sm">You can allocate them to:</Text>
           <List size="sm">
@@ -438,8 +440,13 @@ function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
               const skill = skillFor(id);
               return (
                 <List.Item key={id}>
-                  {task(id).name}
-                  {skill && ` — needs ${skill.skill.toLowerCase()} · coverage ${skill.coverage ?? 'unknown'}`}
+                  <Value>{task(id).name}</Value>
+                  {skill && (
+                    <>
+                      {' '}
+                      — needs <Value>{skill.skill.toLowerCase()}</Value> · coverage <Value>{skill.coverage ?? 'unknown'}</Value>
+                    </>
+                  )}
                 </List.Item>
               );
             })}
@@ -450,6 +457,15 @@ function ForecastPanel({ ctx, per }: { ctx: Context; per: string }) {
         </div>
       </Stack>
     </Paper>
+  );
+}
+
+// A value taken from the data, styled so it reads as a variable rather than fixed wording.
+function Value({ children }: { children: ReactNode }) {
+  return (
+    <Text span inherit fw={600} bg="gray.1" px={4} style={{ borderRadius: 4 }} data-value>
+      {children}
+    </Text>
   );
 }
 
