@@ -96,18 +96,20 @@ Every number, name, date and status on the screen comes from the sample data. In
 
 ## Evidence
 
-Screenshots and transcripts are in `docs/evidence/`, captured from a fresh database:
+Screenshots and transcripts are in [`docs/evidence/`](docs/evidence/), captured from a fresh database:
 
 | Brief asks for | Evidence |
 | --- | --- |
-| The 24-hour example | `02-24h-example-saved.png`: 24 released, 20 allocated, 4 unallocated, totals reconcile |
-| The invalid 12-hour case | `04-12h-invalid-save-blocked.png`: values kept, over by 8, fields highlighted, save refused |
-| Save and reopen | `03-reopened-after-refresh.png`, `api-transcript.txt` |
-| App restart keeps the draft | `05-after-app-restart.png`, `api-transcript.txt` (same id and save time) |
-| Unchanged baseline | `api-transcript.txt` (baseline before and after saving) and the API test |
-| Failed save, server error | `06-failed-save-server-error.png`, `api-transcript.txt` (HTTP 500) |
-| Failed save, network error | `07-failed-save-network-error.png` |
-| Calculation and invalid-save checks | `test-run.txt` (81 passing) |
+| The 24-hour example | [02-24h-example-saved.png](docs/evidence/02-24h-example-saved.png): 24 released, 20 allocated, 4 unallocated, totals reconcile |
+| The invalid 12-hour case | [04-12h-invalid-save-blocked.png](docs/evidence/04-12h-invalid-save-blocked.png): values kept, over by 8, fields highlighted, save refused |
+| Save and reopen | [03-reopened-after-refresh.png](docs/evidence/03-reopened-after-refresh.png), [api-transcript.txt](docs/evidence/api-transcript.txt) |
+| App restart keeps the draft | [05-after-app-restart.png](docs/evidence/05-after-app-restart.png), [api-transcript.txt](docs/evidence/api-transcript.txt) (same id and save time) |
+| Unchanged baseline | [api-transcript.txt](docs/evidence/api-transcript.txt) (baseline before and after saving) and the API test |
+| Failed save, server error | [06-failed-save-server-error.png](docs/evidence/06-failed-save-server-error.png), [api-transcript.txt](docs/evidence/api-transcript.txt) (HTTP 500) |
+| Failed save, network error | [07-failed-save-network-error.png](docs/evidence/07-failed-save-network-error.png) |
+| Calculation and invalid-save checks | [test-run.txt](docs/evidence/test-run.txt) (81 passing) |
+
+**Walkthrough video.** The video (sent with the submission) shows the same flow live: the forecast and assumptions panels, a plan that reconciles, an over-allocation blocked and fixed by hand, save and reopen with the baseline unchanged, and both failed-save modes. Its two worked examples use different numbers from the brief's: 8 + 8 hours allocated with 8 left over, then triage cut by only 12 hours (to 60) with that plan, which releases 12 and is over by 4. The behaviour is the same. The brief's exact numbers (16 + 4 with 4 left over; triage at 60, over by 8) are in the screenshots above.
 
 ## Key tradeoffs
 
@@ -146,7 +148,7 @@ Each item says what would justify building it.
 ## Time and status
 
 - **Time spent:** about 5 hours in total, including reading the brief, planning, building, a hands-on review of the built app with follow-up changes, and this handoff. A per-phase log was kept as the work went.
-- **Unfinished:** none of the brief's requirements are knowingly missing. The video walkthrough is recorded separately.
+- **Unfinished:** none of the brief's requirements are knowingly missing. The video walkthrough is sent separately (see Evidence).
 - **Not verified:**
   - Local start time on a clean machine. It is expected to be well under 10 minutes after Node 24 is installed, but nobody has timed it.
   - Browsers other than Chrome.
