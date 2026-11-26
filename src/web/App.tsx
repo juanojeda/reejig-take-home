@@ -119,7 +119,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
   }, [dirty]);
   const userName = (id: string) => users.find((u) => u.id === id)?.name ?? id;
   const author = users.find((u) => u.id === (saved?.author_user_id ?? currentUser.id)) ?? currentUser;
-  const per = `hours a ${ctx.team.period}`;
+  const per = `hours/${ctx.team.period}`;
 
   async function save() {
     setSaving(true);
@@ -281,7 +281,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
         </Table.Tfoot>
       </Table>
 
-      <TotalsCheck result={result} period={ctx.team.period} />
+      <TotalsCheck result={result} per={per} />
 
       <Paper withBorder p="md" component="section" aria-labelledby="assumptions-heading">
         <Title order={4} mb="xs" id="assumptions-heading">
@@ -293,12 +293,13 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
         </Title>
         <List size="sm" mb="sm">
           <List.Item>
-            <b>Baseline:</b> {baseline.source}, revision {baseline.id}, updated {baseline.updated_at}.{' '}
+            <b>Baseline:</b> <Value>{baseline.source}</Value>, revision <Value>{baseline.id}</Value>, updated{' '}
+            <Value>{baseline.updated_at}</Value>.{' '}
             {baseline.is_measured_telemetry ? 'Measured by telemetry.' : 'Not measured by telemetry.'}
           </List.Item>
           <List.Item>
-            <b>Forecast opportunity:</b> {taskName(forecast.task_id)} from {baselineTriage} to{' '}
-            {forecast.proposed_hours_per_week} {per}. {forecast.pilot_validated ? 'Validated by a pilot.' : 'Not validated by a pilot.'}
+            <b>Forecast opportunity:</b> <Value>{taskName(forecast.task_id)}</Value> from <Value>{baselineTriage}</Value> to{' '}
+            <Value>{forecast.proposed_hours_per_week}</Value> {per}. {forecast.pilot_validated ? 'Validated by a pilot.' : 'Not validated by a pilot.'}
           </List.Item>
         </List>
         <Title order={5} mb={4}>
@@ -339,7 +340,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
           />
           <Textarea
             label="Rationale"
-            description={`Why this split? ${rationale.trim().length} of ${RATIONALE_MAX} characters`}
+            description={`Why this split? ${rationale.trim().length}/${RATIONALE_MAX} characters`}
             value={rationale}
             onChange={(e) => {
               setRationale(e.currentTarget.value);
@@ -498,7 +499,7 @@ function HoursField(props: {
 }
 
 // Whether released hours cover the allocations, as line items. Only the status line is announced.
-function TotalsCheck({ result, period }: { result: ProposalResult; period: string }) {
+function TotalsCheck({ result, per }: { result: ProposalResult; per: string }) {
   const over = result.unallocated < 0;
   return (
     <Paper withBorder p="md" component="section" aria-label="Totals check" maw={360} ml="auto">
@@ -509,13 +510,13 @@ function TotalsCheck({ result, period }: { result: ProposalResult; period: strin
         <Table.Tbody>
           <Table.Tr>
             <Table.Th scope="row" fw={400}>
-              Hours released each {period}
+              Released {per}
             </Table.Th>
             <Table.Td ta="right">{result.released}</Table.Td>
           </Table.Tr>
           <Table.Tr>
             <Table.Th scope="row" fw={400}>
-              Hours allocated each {period}
+              Allocated {per}
             </Table.Th>
             <Table.Td ta="right">{result.allocated}</Table.Td>
           </Table.Tr>
