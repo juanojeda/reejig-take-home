@@ -155,7 +155,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
     result.errors.find((e) => e.field === field)?.message ?? serverErrors.find((e) => e.field === field)?.message;
   const overAllocated = [...result.errors, ...serverErrors].some((e) => e.field === 'allocations');
   // Empty fields get "Required" before any rule message. When allocations exceed released
-  // hours, triage and every allocation field are highlighted (the Totals check panel and the reason next to Save explain why).
+  // hours, triage and every allocation field are highlighted (the Totals check panel explains why).
   const hoursError = (field: string, value: HoursInput) =>
     isEmpty(value) ? 'Required' : (messageFor(field) ?? (overAllocated ? true : undefined));
   const decisionError = (field: string) =>
@@ -163,7 +163,6 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
   // A server error on the allocations as a whole has no field of its own, so it goes in the alert.
   const shownFields = ['triage_hours', 'owner_user_id', 'rationale', ...destinations.map((id) => `allocations.${id}`)];
   const otherServerErrors = serverErrors.filter((e) => !shownFields.includes(e.field));
-  const blockedReasons = [...new Set(result.errors.map((e) => e.message))];
 
   const roleName = (id: string) => baseline.roles.find((r) => r.id === id)?.name ?? id;
   const task = (id: string) => baseline.tasks.find((t) => t.id === id)!;
@@ -325,6 +324,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
         <Stack gap="sm">
           <NativeSelect
             label="Accountable owner"
+            required
             value={owner}
             onChange={(e) => {
               setOwner(e.currentTarget.value);
@@ -340,6 +340,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
           />
           <Textarea
             label="Rationale"
+            required
             description={`Why this split? ${rationale.trim().length}/${RATIONALE_MAX} characters`}
             value={rationale}
             onChange={(e) => {
@@ -369,7 +370,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
             </Button>
             {!result.valid && (
               <Text size="sm" c="dimmed" data-testid="save-blocked-reason">
-                Can't save yet. {blockedReasons.join('. ')}.
+                Can't save yet. Fix errors and try again.
               </Text>
             )}
           </Group>

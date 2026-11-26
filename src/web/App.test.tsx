@@ -207,8 +207,7 @@ test('the 12-hour case keeps the values, shows the exact overage and blocks save
   expect(totalsItem(/^Allocated/)).toBe('20');
   expect(totalsItem(/^Over-allocated by/)).toBe('8');
   expect(within(totalsCheck()).queryByText(/^Unallocated/)).toBeNull();
-  const reason = screen.getByTestId('save-blocked-reason');
-  expect(reason.textContent).toBe("Can't save yet. Allocated 20 hours, but the plan releases only 12. Over by 8 hours.");
+  expect(screen.getByTestId('save-blocked-reason').textContent).toBe("Can't save yet. Fix errors and try again.");
 
   // The manager fixes it by hand: lower exceptions to 8.
   await user.clear(exceptions);
@@ -429,7 +428,7 @@ test('the triage change takes the size of the reduction, 0 to 72', async () => {
   await user.type(triage, '73');
   expect(triage.getAttribute('aria-invalid')).toBe('true');
   expect(screen.getAllByText('Must be from 0 to 72').length).toBeGreaterThan(0);
-  expect(screen.getByTestId('save-blocked-reason').textContent).toContain('Must be from 0 to 72');
+  expect(screen.getByTestId('save-blocked-reason').textContent).toBe("Can't save yet. Fix errors and try again.");
 });
 
 test('a saved triage change reopens as the same reduction', async () => {
@@ -520,4 +519,15 @@ test('the rationale counter shows characters used out of the limit', async () =>
   expect(await screen.findByText(/0\/500 characters/)).toBeTruthy();
   await user.type(screen.getByRole('textbox', { name: 'Rationale' }), 'Pilot');
   expect(screen.getByText(/5\/500 characters/)).toBeTruthy();
+});
+
+test('owner and rationale carry required markers', async () => {
+  render(<App />);
+  const owner = await screen.findByRole('combobox', { name: /Accountable owner/ });
+  const rationale = screen.getByRole('textbox', { name: /Rationale/ });
+  expect(owner.hasAttribute('required')).toBe(true);
+  expect(rationale.hasAttribute('required')).toBe(true);
+  // Before anything is touched: Save explains itself briefly and no field is marked invalid.
+  expect(screen.getByTestId('save-blocked-reason').textContent).toBe("Can't save yet. Fix errors and try again.");
+  expect(owner.getAttribute('aria-invalid')).not.toBe('true');
 });
