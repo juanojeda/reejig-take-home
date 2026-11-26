@@ -1,6 +1,102 @@
 // Proposal rules: the only place calculation and validation rules live.
-// Pure functions, shared by the screen and the server.
+// Pure functions, shared by the screen and the server. Inputs are `unknown`
+// where they can come straight from a request body.
+
+import type { Baseline, Forecast } from './context.ts';
+
+export type Decisions = { triage_hours: unknown; allocations: unknown };
+export type FieldError = { field: string; message: string };
+export type TaskLine = { id: string; baseline: number; change: number; proposed: number };
+
+export type ProposalResult = {
+  released: number;
+  allocated: number;
+  unallocated: number;
+  tasks: TaskLine[];
+  proposedTotal: number;
+  /** proposed task totals + unallocated; must equal the baseline total */
+  reconciliation: number;
+  /** reconciliation equals the baseline total and no hours are over-allocated */
+  reconciles: boolean;
+  valid: boolean;
+  errors: FieldError[];
+};
+
+type Reference = {
+  baseline: Pick<Baseline, 'tasks'>;
+  forecast: Pick<Forecast, 'task_id' | 'allowed_allocation_task_ids'>;
+};
 
 export function totalHours(tasks: { hours_per_week: number }[]): number {
   return tasks.reduce((sum, t) => sum + t.hours_per_week, 0);
+}
+
+const isWholeHours = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+export function evaluateProposal(decisions: Decisions, { baseline, forecast }: Reference): ProposalResult {
+  const errors: FieldError[] = [];
+  const baselineTriage = baseline.tasks.find((t) => t.id === forecast.task_id)!.hours_per_week;
+
+  // An invalid triage value releases nothing; invalid allocations add nothing.
+  // The screen can still show honest totals while errors are shown.
+  let triage = baselineTriage;
+  if (!isWholeHours(decisions.triage_hours)) {
+    errors.push({ field: 'triage_hours', message: 'Enter a whole number of hours, 0 or more' });
+  } else if (decisions.triage_hours > baselineTriage) {
+    errors.push({ field: 'triage_hours', message: `Must be from 0 to ${baselineTriage}` });
+  } else {
+    triage = decisions.triage_hours;
+  }
+
+  const added = new Map<string, number>();
+  if (!Array.isArray(decisions.allocations)) {
+    errors.push({ field: 'allocations', message: 'Allocations must be a list' });
+  } else {
+    for (const a of decisions.allocations as unknown[]) {
+      if (typeof a !== 'object' || a === null || typeof (a as { task_id?: unknown }).task_id !== 'string') {
+        errors.push({ field: 'allocations', message: 'Each allocation needs a task and hours' });
+        continue;
+      }
+      const { task_id, hours } = a as { task_id: string; hours: unknown };
+      const field = `allocations.${task_id}`;
+      if (task_id === forecast.task_id || !forecast.allowed_allocation_task_ids.includes(task_id)) {
+        errors.push({ field, message: 'Hours can only be added to the allowed tasks' });
+      } else if (added.has(task_id)) {
+        errors.push({ field, message: 'Listed more than once' });
+      } else if (!isWholeHours(hours)) {
+        errors.push({ field, message: 'Enter a whole number of hours, 0 or more' });
+      } else {
+        added.set(task_id, hours);
+      }
+    }
+  }
+
+  const released = baselineTriage - triage;
+  const allocated = [...added.values()].reduce((s, h) => s + h, 0);
+  const unallocated = released - allocated;
+  if (unallocated < 0) {
+    errors.push({
+      field: 'allocations',
+      message: `Allocated ${allocated} h but only ${released} h released — over by ${-unallocated} h`,
+    });
+  }
+
+  const tasks = baseline.tasks.map((t): TaskLine => {
+    const proposed = t.id === forecast.task_id ? triage : t.hours_per_week + (added.get(t.id) ?? 0);
+    return { id: t.id, baseline: t.hours_per_week, change: proposed - t.hours_per_week, proposed };
+  });
+  const proposedTotal = tasks.reduce((s, t) => s + t.proposed, 0);
+  const reconciliation = proposedTotal + unallocated;
+
+  return {
+    released,
+    allocated,
+    unallocated,
+    tasks,
+    proposedTotal,
+    reconciliation,
+    reconciles: reconciliation === totalHours(baseline.tasks) && unallocated >= 0,
+    valid: errors.length === 0,
+    errors,
+  };
 }

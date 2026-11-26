@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { App } from './App.tsx';
 import { getContext, openDb } from '../server/db.ts';
 
@@ -26,9 +27,9 @@ test('shows the baseline week with its assumptions and the knowledge-base skill 
   ]) {
     const row = within(taskRow(task));
     expect(row.getByText(role)).toBeTruthy();
-    expect(row.getByText(hours)).toBeTruthy();
+    expect(row.getAllByText(hours).length).toBeGreaterThan(0);
   }
-  expect(within(taskRow('Total')).getByText('160')).toBeTruthy();
+  expect(within(taskRow('Total')).getAllByText('160').length).toBeGreaterThan(0);
 
   expect(within(taskRow('Maintain the knowledge base')).getByText(/Needs: knowledge-base writing · Coverage: unknown/)).toBeTruthy();
   for (const task of ['Triage incoming requests', 'Resolve complex exceptions', 'Coach the team', 'Review quality and escalations']) {
@@ -43,4 +44,51 @@ test('shows the baseline week with its assumptions and the knowledge-base skill 
   expect(screen.getByText(/fictional/i)).toBeTruthy();
 
   expect(document.body.textContent).not.toMatch(/saving|\$|headcount|recommend|AI estimate/i);
+});
+
+const rowOf = async (label: RegExp) => (await screen.findAllByRole('row')).find((r) => label.test(r.textContent ?? ''))!;
+const cells = (row: HTMLElement) => within(row).getAllByRole('cell').map((c) => c.textContent);
+
+test('planning the 24-hour example updates every total as the manager types', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+
+  const triage = await screen.findByRole('textbox', { name: 'Proposed triage hours' });
+  expect((triage as HTMLInputElement).value).toBe('48');
+  expect(screen.getByText('Forecast value')).toBeTruthy();
+
+  const exceptions = screen.getByRole('textbox', { name: 'Added hours: Resolve complex exceptions' });
+  const knowledge = screen.getByRole('textbox', { name: 'Added hours: Maintain the knowledge base' });
+  expect([(exceptions as HTMLInputElement).value, (knowledge as HTMLInputElement).value]).toEqual(['+0', '+0']);
+  await user.clear(exceptions);
+  await user.type(exceptions, '16');
+  await user.clear(knowledge);
+  await user.type(knowledge, '4');
+
+  const last = async (label: RegExp) => cells(await rowOf(label)).at(-1);
+  expect(await last(/^Released/)).toBe('24');
+  expect(await last(/^Allocated/)).toBe('20');
+  expect(await last(/^Unallocated/)).toBe('4');
+  expect((await rowOf(/^Check/)).textContent).toMatch(/156 proposed \+ 4 unallocated = 160 ✓/);
+
+  // Every row shows baseline, change and proposed.
+  expect(cells(await rowOf(/^Triage incoming requests/)).slice(2, 4)).toEqual(['72', '−24']);
+  expect([cells(await rowOf(/^Resolve complex exceptions/))[2], await last(/^Resolve complex exceptions/)]).toEqual(['36', '52']);
+  expect((exceptions as HTMLInputElement).value).toBe('+16');
+  expect([cells(await rowOf(/^Maintain the knowledge base/))[2], await last(/^Maintain the knowledge base/)]).toEqual(['12', '16']);
+  expect((knowledge as HTMLInputElement).value).toBe('+4');
+  expect(cells(await rowOf(/^Coach the team/)).slice(2)).toEqual(['24', '0', '24']);
+  expect(cells(await rowOf(/^Review quality/)).slice(2)).toEqual(['16', '0', '16']);
+
+  await user.clear(triage);
+  await user.type(triage, '50');
+  expect(screen.getByText('Differs from forecast (48)')).toBeTruthy();
+  expect(await last(/^Released/)).toBe('22');
+});
+
+test('an emptied field shows a required error', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.clear(await screen.findByRole('textbox', { name: 'Proposed triage hours' }));
+  expect(screen.getByText('Required')).toBeTruthy();
 });
