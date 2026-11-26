@@ -55,6 +55,12 @@ test('the 12-hour case: triage 60 with 20 allocated is over by 8, and the input 
   expect(d).toEqual(before);
 });
 
+test('whole-number triage outside 0–72 says the range, either side', () => {
+  for (const t of [-1, 73]) {
+    expect(evaluateProposal(decide(t, 0, 0), ref).errors).toContainEqual({ field: 'triage_hours', message: 'Must be from 0 to 72' });
+  }
+});
+
 test('an invalid triage value releases nothing, rather than all 72 hours', () => {
   const r = evaluateProposal(decide(null, 16, 4), ref);
   expect(r).toMatchObject({ released: 0, allocated: 20, unallocated: -20, valid: false });

@@ -16,7 +16,7 @@ import {
   Textarea,
   Title,
 } from '@mantine/core';
-import { useEffect, useRef, useState, type Ref } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react';
 import type { Context, Proposal, ProposalDecisions, Skill } from '../shared/context.ts';
 import { evaluateProposal, RATIONALE_MAX, totalHours, type FieldError, type ProposalResult } from '../shared/rules.ts';
 
@@ -58,7 +58,7 @@ function ProposalScreen() {
 
 // Mantine NumberInput gives '' when cleared; anything that isn't a number is "empty".
 type HoursInput = number | string;
-const isEmpty = (v: HoursInput) => typeof v !== 'number';
+const isEmpty = (v: HoursInput): v is string => typeof v !== 'number';
 
 function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
   const { baseline, forecast, skills, users, currentUser } = ctx;
@@ -165,6 +165,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
 
   const roleName = (id: string) => baseline.roles.find((r) => r.id === id)?.name ?? id;
   const task = (id: string) => baseline.tasks.find((t) => t.id === id)!;
+  const baselineTriage = task(forecast.task_id).hours_per_week;
   const taskName = (id: string) => task(id).name;
   const skillFor = (taskId: string) => skills.find((s) => s.task_id === taskId);
   const baselineTotal = totalHours(baseline.tasks);
@@ -217,19 +218,24 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
                       error={hoursError(`allocations.${line.id}`, added[line.id])}
                       prefix="+"
                     />
-                  ) : (
-                    signed(line.change)
-                  )}
-                </Table.Td>
-                <Table.Td ta="right">
-                  {isTriage ? (
+                  ) : isTriage ? (
                     <>
+                      {/* The manager types the size of the reduction; the minus is fixed (triage stays 0–72). */}
                       <HoursField
-                        label="Proposed triage hours"
-                        value={triage}
-                        onChange={setTriageHours}
+                        label={`Reduced hours: ${taskName(line.id)}`}
+                        value={isEmpty(triage) ? '' : baselineTriage - triage}
+                        onChange={(v) => setTriageHours(isEmpty(v) ? v : baselineTriage - v)}
+                        onKeyDown={(e) => {
+                          // The field shows a negative number, so arrow up should move toward 0 (−24 → −23).
+                          // Stepping stays within the brief's range; typed values are never adjusted.
+                          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                          e.preventDefault();
+                          const reduction = (isEmpty(triage) ? 0 : baselineTriage - triage) + (e.key === 'ArrowUp' ? -1 : 1);
+                          setTriageHours(baselineTriage - Math.min(baselineTriage, Math.max(0, reduction)));
+                        }}
                         inputRef={triageInput}
                         error={hoursError('triage_hours', triage)}
+                        prefix="−"
                       />
                       {/* One fixed-height slot, so the table doesn't jump. The reset button only shows when
                           triage differs, so it also marks the value as the manager's own call. */}
@@ -248,15 +254,16 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
                               triageInput.current?.focus();
                             }}
                           >
-                            Reset to forecast ({forecast.proposed_hours_per_week})
+                            Reset to forecast ({signed(forecast.proposed_hours_per_week - baselineTriage)})
                           </Button>
                         )}
                       </Box>
                     </>
                   ) : (
-                    line.proposed
+                    signed(line.change)
                   )}
                 </Table.Td>
+                <Table.Td ta="right">{line.proposed}</Table.Td>
               </Table.Tr>
             );
           })}
@@ -284,7 +291,7 @@ function Planner({ ctx, initial }: { ctx: Context; initial: Proposal | null }) {
             {baseline.is_measured_telemetry ? 'Measured.' : 'A planning input, not verified or measured.'}
           </Text>
           <Text size="sm">
-            <b>Triage forecast</b>: {task(forecast.task_id).hours_per_week} →{' '}
+            <b>Triage forecast</b>: {baselineTriage} →{' '}
             {forecast.proposed_hours_per_week} hours/week. {forecast.source} for AI-assisted triage, dated{' '}
             {forecast.estimated_at}. {forecast.pilot_validated ? 'Piloted, not measured.' : 'Not piloted, not measured.'}
           </Text>
@@ -434,10 +441,12 @@ function HoursField(props: {
   error?: string | boolean;
   prefix?: string;
   inputRef?: Ref<HTMLInputElement>;
+  onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
 }) {
   return (
     <NumberInput
       ref={props.inputRef}
+      onKeyDown={props.onKeyDown}
       aria-label={props.label}
       value={props.value}
       onChange={props.onChange}

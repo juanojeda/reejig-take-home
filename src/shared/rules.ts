@@ -43,12 +43,13 @@ export function evaluateProposal(decisions: UncheckedDecisions, { baseline, fore
   // An invalid triage value releases nothing; invalid allocations add nothing.
   // The screen can still show honest totals while errors are shown.
   let triage = baselineTriage;
-  if (!isWholeHours(decisions.triage_hours)) {
-    errors.push({ field: 'triage_hours', message: 'Enter a whole number of hours, 0 or more' });
-  } else if (decisions.triage_hours > baselineTriage) {
+  const t = decisions.triage_hours;
+  if (typeof t === 'number' && Number.isInteger(t) && (t < 0 || t > baselineTriage)) {
     errors.push({ field: 'triage_hours', message: `Must be from 0 to ${baselineTriage}` });
+  } else if (!isWholeHours(t)) {
+    errors.push({ field: 'triage_hours', message: 'Enter a whole number of hours, 0 or more' });
   } else {
-    triage = decisions.triage_hours;
+    triage = t;
   }
 
   const added = new Map<string, number>();

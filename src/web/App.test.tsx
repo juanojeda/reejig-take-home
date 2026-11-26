@@ -75,8 +75,8 @@ test('planning the 24-hour example updates every total as the manager types', as
   const user = userEvent.setup();
   render(<App />);
 
-  const triage = await screen.findByRole('textbox', { name: 'Proposed triage hours' });
-  expect((triage as HTMLInputElement).value).toBe('48');
+  const triage = await screen.findByRole('textbox', { name: 'Reduced hours: Triage incoming requests' });
+  expect((triage as HTMLInputElement).value).toBe('−24');
   expect(screen.queryByRole('button', { name: /Reset to forecast/ })).toBeNull();
   expect(screen.getByText('From forecast')).toBeTruthy();
   expect(screen.queryByText(/Forecast value|Differs from forecast/)).toBeNull();
@@ -100,7 +100,8 @@ test('planning the 24-hour example updates every total as the manager types', as
   expect(within(table).queryByText(/Released|Allocated hours|Unallocated|Check:/)).toBeNull();
 
   // Every row shows baseline, change and proposed.
-  expect(cells(await rowOf(/^Triage incoming requests/)).slice(2, 4)).toEqual(['72', '−24']);
+  const triageRow = cells(await rowOf(/^Triage incoming requests/));
+  expect([triageRow[2], triageRow.at(-1)]).toEqual(['72', '48']);
   expect([cells(await rowOf(/^Resolve complex exceptions/))[2], await last(/^Resolve complex exceptions/)]).toEqual(['36', '52']);
   expect((exceptions as HTMLInputElement).value).toBe('+16');
   expect([cells(await rowOf(/^Maintain the knowledge base/))[2], await last(/^Maintain the knowledge base/)]).toEqual(['12', '16']);
@@ -109,8 +110,8 @@ test('planning the 24-hour example updates every total as the manager types', as
   expect(cells(await rowOf(/^Review quality/)).slice(2)).toEqual(['16', '0', '16']);
 
   await user.clear(triage);
-  await user.type(triage, '50');
-  expect(screen.getByRole('button', { name: 'Reset to forecast (48)' })).toBeTruthy();
+  await user.type(triage, '22');
+  expect(screen.getByRole('button', { name: 'Reset to forecast (−24)' })).toBeTruthy();
   expect(screen.queryByText('From forecast')).toBeNull();
   expect(totalsItem(/^Released/)).toBe('22');
 });
@@ -118,7 +119,7 @@ test('planning the 24-hour example updates every total as the manager types', as
 test('an emptied field shows a required error', async () => {
   const user = userEvent.setup();
   render(<App />);
-  await user.clear(await screen.findByRole('textbox', { name: 'Proposed triage hours' }));
+  await user.clear(await screen.findByRole('textbox', { name: 'Reduced hours: Triage incoming requests' }));
   expect(screen.getByText('Required')).toBeTruthy();
 });
 
@@ -127,8 +128,8 @@ test('shows a loading state, then starts from the forecast with nothing saved', 
   expect(screen.getByLabelText('Loading')).toBeTruthy();
   expect(screen.queryByRole('textbox')).toBeNull();
 
-  const triage = await screen.findByRole('textbox', { name: 'Proposed triage hours' });
-  expect((triage as HTMLInputElement).value).toBe('48');
+  const triage = await screen.findByRole('textbox', { name: 'Reduced hours: Triage incoming requests' });
+  expect((triage as HTMLInputElement).value).toBe('−24');
   expect(screen.getByText('Not saved yet')).toBeTruthy();
 });
 
@@ -163,7 +164,7 @@ test('saving a draft records it, and reopening the app loads it back', async () 
   const reopened = await screen.findByRole('textbox', { name: 'Added hours: Resolve complex exceptions' });
   expect((reopened as HTMLInputElement).value).toBe('+16');
   expect((screen.getByRole('textbox', { name: 'Added hours: Maintain the knowledge base' }) as HTMLInputElement).value).toBe('+4');
-  expect((screen.getByRole('textbox', { name: 'Proposed triage hours' }) as HTMLInputElement).value).toBe('48');
+  expect((screen.getByRole('textbox', { name: 'Reduced hours: Triage incoming requests' }) as HTMLInputElement).value).toBe('−24');
   expect((screen.getByRole('combobox', { name: 'Accountable owner' }) as HTMLSelectElement).value).toBe('user-priya');
   expect((screen.getByRole('textbox', { name: 'Rationale' }) as HTMLTextAreaElement).value).toBe('Pilot first. Then review.');
   expect(screen.getByText('Draft — not approved')).toBeTruthy();
@@ -188,9 +189,9 @@ test('the 12-hour case keeps the values, shows the exact overage and blocks save
   const save = screen.getByRole('button', { name: 'Save draft' });
   expect((save as HTMLButtonElement).disabled).toBe(false);
 
-  const triage = screen.getByRole('textbox', { name: 'Proposed triage hours' });
+  const triage = screen.getByRole('textbox', { name: 'Reduced hours: Triage incoming requests' });
   await user.clear(triage);
-  await user.type(triage, '60');
+  await user.type(triage, '12');
 
   expect((exceptions as HTMLInputElement).value).toBe('+16');
   expect((knowledge as HTMLInputElement).value).toBe('+4');
@@ -371,13 +372,13 @@ test('the forecast opportunity panel explains the starting point before the prop
 test('reset to forecast restores the forecast value and the totals', async () => {
   const user = userEvent.setup();
   render(<App />);
-  const triage = await screen.findByRole('textbox', { name: 'Proposed triage hours' });
+  const triage = await screen.findByRole('textbox', { name: 'Reduced hours: Triage incoming requests' });
   await user.clear(triage);
-  await user.type(triage, '60');
+  await user.type(triage, '12');
   expect(totalsItem(/^Released/)).toBe('12');
 
-  await user.click(screen.getByRole('button', { name: 'Reset to forecast (48)' }));
-  expect((triage as HTMLInputElement).value).toBe('48');
+  await user.click(screen.getByRole('button', { name: 'Reset to forecast (−24)' }));
+  expect((triage as HTMLInputElement).value).toBe('−24');
   expect(document.activeElement).toBe(triage);
   expect(totalsItem(/^Released/)).toBe('24');
   expect(screen.queryByRole('button', { name: /Reset to forecast/ })).toBeNull();
@@ -399,4 +400,70 @@ test('a server error on the allocations as a whole shows in the not-saved alert'
   await user.click(screen.getByRole('button', { name: 'Save draft' }));
   const alert = await screen.findByText(/Not saved — fix the highlighted fields/);
   expect(alert.textContent).toContain('Allocations changed on the server');
+});
+
+test('the triage change takes the size of the reduction, 0 to 72', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const triage = await screen.findByRole('textbox', { name: 'Reduced hours: Triage incoming requests' });
+  expect(within(await rowOf(/^Triage incoming requests/)).getByText('From forecast')).toBeTruthy();
+
+  await user.clear(triage);
+  await user.type(triage, '12');
+  expect((triage as HTMLInputElement).value).toBe('−12');
+  expect(cells(await rowOf(/^Triage incoming requests/)).at(-1)).toBe('60');
+  expect(totalsItem(/^Released/)).toBe('12');
+
+  await user.clear(triage);
+  await user.type(triage, '73');
+  expect(triage.getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getAllByText('Must be from 0 to 72').length).toBeGreaterThan(0);
+  expect(screen.getByTestId('save-blocked-reason').textContent).toContain('Must be from 0 to 72');
+});
+
+test('a saved triage change reopens as the same reduction', async () => {
+  const user = userEvent.setup();
+  const { unmount } = render(<App />);
+  const triage = await screen.findByRole('textbox', { name: 'Reduced hours: Triage incoming requests' });
+  await user.clear(triage);
+  await user.type(triage, '12');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Accountable owner' }), 'Priya Nair — Team Lead');
+  await user.type(screen.getByRole('textbox', { name: 'Rationale' }), 'Cautious plan.');
+  await user.click(screen.getByRole('button', { name: 'Save draft' }));
+  await screen.findByText('Draft — not approved');
+
+  unmount();
+  render(<App />);
+  const reopened = await screen.findByRole('textbox', { name: 'Reduced hours: Triage incoming requests' });
+  expect((reopened as HTMLInputElement).value).toBe('−12');
+  expect(cells(await rowOf(/^Triage incoming requests/)).at(-1)).toBe('60');
+});
+
+test('arrow keys on the triage change move the signed value: up is −23, down is −25', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const triage = await screen.findByRole('textbox', { name: 'Reduced hours: Triage incoming requests' });
+  await user.click(triage);
+  await user.keyboard('{ArrowUp}');
+  expect((triage as HTMLInputElement).value).toBe('−23');
+  expect(cells(await rowOf(/^Triage incoming requests/)).at(-1)).toBe('49');
+  await user.keyboard('{ArrowDown}{ArrowDown}');
+  expect((triage as HTMLInputElement).value).toBe('−25');
+
+  // Bounded by the brief's range: no reduction below 0 by arrowing up.
+  await user.clear(triage);
+  await user.type(triage, '0');
+  await user.keyboard('{ArrowUp}');
+  expect((triage as HTMLInputElement).value).toBe('−0');
+
+  await user.clear(triage);
+  await user.type(triage, '72');
+  await user.keyboard('{ArrowDown}');
+  expect((triage as HTMLInputElement).value).toBe('−72');
+
+  // From an out-of-range typed value, one step brings it back inside the range.
+  await user.clear(triage);
+  await user.type(triage, '80');
+  await user.keyboard('{ArrowUp}');
+  expect((triage as HTMLInputElement).value).toBe('−72');
 });
